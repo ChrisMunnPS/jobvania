@@ -8,6 +8,8 @@ Checks:
   - stage progression, boss spawning and the shared scoring rules work
   - gamepad polling, menu navigation and rumble respond to a simulated pad
   - boss rush, daily seed, extra weapons, checkpoints and combo decay work
+  - coyote time, jump buffering, hit-stop, knockback, boss tells and parries work
+  - scorecards and daily challenge links render without dependencies
   - corrupt versioned saves, v1 migration and hostile display names are handled
   - the real page's CSP blocks an injected script
 
@@ -92,9 +94,27 @@ TEST = """<script>
     api.step(1.2);
     ok('landing', s.player.onGround === true);
 
+    // Forgiveness windows: a late jump off a ledge and an early jump before landing.
+    s.player.x = 300; s.player.y = 120; s.player.vy = 0;
+    s.player.onGround = false; s.player.coyote = 0.12;
+    api.key('jump', true); api.step(0.02); api.key('jump', false);
+    ok('coyote time', s.player.vy < 0);
+    s.player.y = 452 - 52; s.player.vy = 150; s.player.onGround = false;
+    s.player.coyote = 0; s.player.jumpBuffer = 0;
+    api.key('jump', true); api.step(0.02); api.key('jump', false);
+    api.step(0.14);
+    ok('jump buffering', s.player.vy < 0);
+
     s.player.clout = 9;
     api.key('attack', true); api.step(0.02); api.key('attack', false);
     ok('whip cooldown', s.player.attackCd > 0);
+    s.player.attackCd = 0; s.hitStop = 0;
+    api.spawnEnemy('intern', s.player.x + 18, s.player.y);
+    api.key('attack', true); api.step(0.02); api.key('attack', false);
+    ok('whip causes hit-stop', s.hitStop > 0);
+    ok('whip knocks enemies back', s.enemies.some(function (e) { return e.knock !== 0; }));
+    s.enemies.length = 0;
+    api.step(0.08);
     api.key('sub', true); api.step(0.02); api.key('sub', false);
     ok('sub-weapon consumes clout', s.player.clout < 9);
     api.key('next', true); api.step(0.02); api.key('next', false);
@@ -122,6 +142,19 @@ TEST = """<script>
     s.player.x = s.worldWidth - 950;
     api.step(0.02);
     ok('boss spawns', !!s.boss);
+
+    s.boss.cool = 0; s.boss.tell = null;
+    api.step(0.02);
+    ok('boss telegraphs before firing', !!s.boss.tell && s.boss.tell.left > 0);
+    api.render();
+    api.step(0.6);
+    ok('telegraphed attack resolves', s.shots.length > 0);
+    s.boss.kind = 'panel1'; s.boss.tell = {
+      label: 'CULTURE FIT — PARRY (B / J)', left: 0.5, total: 0.7, color: '#d9a441', action: null
+    };
+    s.boss.vulnerable = false; s.boss.stun = 0; s.player.attackCd = 0;
+    api.key('attack', true); api.step(0.02); api.key('attack', false);
+    ok('parry opens the panel window', s.boss.stun > 2 && s.boss.vulnerable);
 
     api.render();
     var stageData = document.getElementById('game').getContext('2d').getImageData(0, 0, 960, 540).data;
@@ -179,6 +212,8 @@ TEST = """<script>
     ok('six sub-weapons reachable', fresh.player.weapon === 'bypass');
     api.key('sub', true); api.step(0.02); api.key('sub', false);
     ok('bypass casts', fresh.player.clout < 9);
+    fresh.enemies.length = 0;
+    api.step(0.12);
     ok('one checkpoint per stage', fresh.checkpoints.length === 1);
     var cp = fresh.checkpoints[0];
     fresh.player.x = cp + 20;
@@ -223,6 +258,23 @@ TEST = """<script>
         return e.name === 'Ada Lovelace';
       }));
     }
+    var card = api.scorecardUrl();
+    ok('scorecard renders', /^data:image[/]png;base64,/.test(card) && card.length > 2000);
+    var saveCard = null;
+    overlayButtons = document.querySelectorAll('#overlay button');
+    for (var bi3 = 0; bi3 < overlayButtons.length; bi3++) {
+      if (/SAVE SCORECARD/.test(overlayButtons[bi3].textContent)) saveCard = overlayButtons[bi3];
+    }
+    ok('scorecard button present', !!saveCard);
+
+    api.startMode('daily');
+    api.die();
+    var dailyLink = document.querySelector('#overlay .challenge-link');
+    ok('daily challenge link shown', !!dailyLink && /challenge=daily-/.test(dailyLink.textContent));
+    var today = C.utcDay(Date.now());
+    window.location.hash = '#challenge=daily-' + today;
+    ok('challenge link starts the daily seed', api.loadChallenge() === today &&
+      api.state.mode === 'daily' && api.state.seed === C.dailySeed(today));
     ok('no runtime errors', window.__jobErrors.length === 0);
   } catch (err) {
     checks.push({ name: 'exception: ' + err.message, pass: false });

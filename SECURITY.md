@@ -7,6 +7,7 @@ document explains the trust model and how to report a problem.
 
 | Version | Supported |
 | --- | --- |
+| 1.3.x | Yes |
 | 1.2.x | Yes |
 | 1.1.x | Yes |
 | 1.0.x | Yes |
@@ -22,6 +23,9 @@ as hostile:
   timestamps, known event types and physically possible rates. Board-specific
   rules require evidence of the claimed mode, including all seven bosses for a
   rush run and the server's current UTC seed for a daily run.
+- Daily challenge links only carry a UTC date in the URL fragment. The client
+  derives the seed with `Core.dailySeed()`, never accepts a seed from the link,
+  and ignores links for any day other than today.
 - Session tokens are HMAC-SHA256 signed, IP-bound, five-minute-lived and
   single-use. Comparison is constant-time.
 - Display names are normalised and stripped of markup, control characters and

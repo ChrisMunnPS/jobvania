@@ -4,6 +4,36 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.3.0 - 2026-11-29
+
+### Added
+
+- Downloadable canvas scorecards on both result screens: player name, outcome,
+  time, score, kills, bosses, best style, rank, mode, seed and a satirical
+  rejection line. Saved as a PNG, entirely offline.
+- Daily Run challenge links (`#challenge=daily-YYYY-MM-DD`). Opening a link
+  starts the same seeded daily run for a friend; stale links fall back to the
+  current UTC seed. A COPY DAILY LINK button uses the clipboard with a
+  selectable-text fallback.
+- Visible boss tells: coloured rings, labels and draining bars before attacks,
+  a Hiring Manager parry window, a Director stillness meter and phase warnings
+  for Count Rejectionula and the internal candidate.
+- Coyote time and jump buffering, plus impact freeze and knockback on whip
+  hits, kills, boss damage, parries and player damage. Reduced motion disables
+  the freeze.
+
+### Fixed
+
+- The Hiring Manager parry now works: whipping during the announced
+  CULTURE FIT window opens the vulnerability window instead of relying on an
+  internal timestamp that was never set.
+
+### Changed
+
+- Verification expanded to 34 Node tests and 55 headless Chromium checks,
+  covering forgiveness windows, hit-stop, knockback, boss tells, parries,
+  scorecards and daily challenge links.
+
 ## v1.2.1 - 2026-11-29
 
 ### Fixed
@@ -118,6 +148,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.3.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.0
 [v1.2.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.1
 [v1.2.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.0
 [v1.1.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.1.0

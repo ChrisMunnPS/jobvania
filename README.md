@@ -72,6 +72,19 @@ Touch controls appear automatically on coarse-pointer devices. The game pauses
 on window blur and tab hide, and respects reduced-motion and high-contrast
 settings.
 
+### Feel and readability
+
+- **Coyote time and jump buffering.** A jump pressed just after leaving a ledge
+  or just before landing still fires; both windows are 120–140 ms.
+- **Impact freeze and knockback.** Whips, kills, boss hits, parries and damage
+  add a brief simulation pause and visible push-back. Reduced motion disables
+  the freeze.
+- **Boss tells.** Every boss attack announces itself with a coloured ring, a
+  label and a draining bar before it resolves. The Hiring Manager shows
+  `CULTURE FIT — PARRY (B / J)`; the Director shows a `VISION CHECK — STAND
+  STILL` meter; Rejectionula calls out phase 2 and the incoming internal
+  candidate.
+
 ## The castle
 
 | Circle | What waits there |
@@ -116,6 +129,10 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
   own speed board.
 - **Daily Run** — one deterministic UTC seed per day for everyone, with a
   dedicated board. The server rejects scores for the wrong day's seed.
+- **Shareable results** — every result screen can download a canvas scorecard
+  (name, outcome, stats, rank, mode, seed and a rejection gag) as a PNG. Daily
+  runs also produce a `#challenge=daily-YYYY-MM-DD` link: opening it starts the
+  same seeded run for a friend. Both are fully offline and dependency-free.
 
 ### Endings
 
@@ -166,7 +183,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 44 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 55 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -182,9 +199,10 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
-for the input and submission fixes. Notable changes are recorded in
-[CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each release is tagged
-(`git tag -a v1.2.1 -m "Jobvania v1.2.1"`). The in-game footer shows the
+for the input and submission fixes, `v1.3.0` for game feel, boss tells and
+sharing. Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md) using
+Keep a Changelog, and each release is tagged
+(`git tag -a v1.3.0 -m "Jobvania v1.3.0"`). The in-game footer shows the
 running version.
 
 ## Development
@@ -204,4 +222,3 @@ python3 bin/smoke          # needs Chromium (CHROMIUM=/path/to/browser)
 
 MIT — see [LICENSE](LICENSE). Built as a portfolio piece during a job hunt;
 satire aimed upward, never sideways.
-eeing
