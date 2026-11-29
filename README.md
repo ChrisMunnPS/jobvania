@@ -47,6 +47,27 @@ public interface without TLS termination and a real secret.
 | `P` / `Esc` | Pause |
 | `M` | Mute and open settings |
 
+### Gamepad
+
+Any standard-mapping controller works. Connect a pad and press a button:
+HUD prompts switch to controller glyphs automatically. Multiple pads are
+supported — press **Start** on another pad to make it active.
+
+| Gamepad | Action |
+| --- | --- |
+| Left stick / D-pad | Move |
+| A / Cross | Jump · confirm menu item |
+| B / Circle | Resume Slam · back |
+| X / Square | Use sub-weapon |
+| Y / Triangle | Cycle sub-weapon |
+| LB / RB | Previous / next sub-weapon |
+| LT / RT | Drink coffee |
+| Start | Pause · switch active pad |
+| D-pad in menus | Move focus (wraps around) |
+
+Haptics fire on hits, kills, boss phases, checkpoints and menu confirmation.
+Disable rumble or controller prompts in **Settings** if you prefer.
+
 Touch controls appear automatically on coarse-pointer devices. The game pauses
 on window blur and tab hide, and respects reduced-motion and high-contrast
 settings.
@@ -76,9 +97,24 @@ settings.
 | Cover Letter | 2 clout | Cheap paper projectile |
 | Referral Whip | 5 clout | Piercing projectile that bypasses gatekeepers |
 | Dark Mode | 3 clout | Six seconds of reduced ghosting damage |
+| Reference Check | 4 clout | Homing projectile that finds the right contact |
+| Standup Meeting | 5 clout | Staggers every enemy on screen |
+| ATS Bypass | 7 clout | Dash through gatekeepers with brief invulnerability |
 
 Relics: **Salary Transparency** reveals boss health and the pay band;
-**ATS Whisperer** doubles damage to keyword filters.
+**ATS Whisperer** doubles damage to filters and referrals; **Portfolio** adds
+30% kudos per kill; **Timezone Difference** slows enemy projectiles.
+
+### Style, checkpoints and modes
+
+- **Style chains** — kills within 2.5 seconds stack a combo multiplier; taking
+  a ghost hit breaks the chain. The best chain feeds the combo leaderboard.
+- **Mid-stage checkpoints** — "RE-SUBMIT" points save your progress. Death
+  resumes from the last one instead of restarting the whole circle.
+- **Boss Rush** — all seven interviewers back-to-back in one arena, with its
+  own speed board.
+- **Daily Run** — one deterministic UTC seed per day for everyone, with a
+  dedicated board. The server rejects scores for the wrong day's seed.
 
 ### Endings
 
@@ -87,6 +123,7 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
   drinking coffee, then beat Rejectionula. The role was put on hold.
 - **Internal Candidate** — linger in the final fight and an internal candidate
   walks in and zeroes the boss bar.
+- **Panel Gauntlet Cleared** — the Boss Rush ending.
 - **Added to Talent Pool** — the death screen, complete with a slowly draining
   will-to-live meter and a rotating list of polite rejections.
 
@@ -103,7 +140,8 @@ production habits:
   `index.html` is the whole game. No telemetry, no CDNs, no third-party code.
 - **Server-side score validation.** The client submits a timestamped event log,
   not a score. The server recomputes the score with the same
-  `Core.computeRun()` used by the game, checks board-specific requirements,
+  `Core.computeRun()` used by the game, checks board-specific requirements
+  (including combo chains, seven-boss rush runs and the current daily seed),
   validates event rates against physics limits, verifies a canonical checksum,
   and rejects anything that disagrees. Editing `score` in DevTools fails.
 - **Signed, single-use sessions.** Short-lived HMAC-SHA256 tokens are IP-bound,
@@ -114,13 +152,14 @@ production habits:
   per-socket request ceiling.
 - **Data hygiene.** Display names are NFKC-normalised and stripped of markup,
   control characters and bidi overrides. Storage is versioned and schema-valid;
-  corrupt saves are rejected instead of executed. Leaderboard rows are
-  re-sanitised on load and persistence is atomic (`fsync` + rename, mode 0600).
+  corrupt saves are rejected instead of executed; v1 saves migrate forward to
+  the v2 schema. Leaderboard rows are re-sanitised on load and persistence is
+  atomic (`fsync` + rename, mode 0600).
 - **Hardened responses.** `nosniff`, `DENY` framing, `no-referrer`, restrictive
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
-- **Verification.** `bin/check` runs syntax checks, 30 Node tests (unit plus
-  live HTTP integration), 21 headless Chromium smoke checks, CSP verification
+- **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
+  live HTTP integration), 35 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -134,10 +173,10 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 
 ## Versioning
 
-Semantic versioning, `v1.0.0` at launch. Notable changes are recorded in
-[CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each release is tagged
-(`git tag -a v1.0.0 -m "Jobvania v1.0.0"`). The in-game footer shows the running
-version.
+Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
+update. Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep
+a Changelog, and each release is tagged (`git tag -a v1.1.0 -m "Jobvania v1.1.0"`).
+The in-game footer shows the running version.
 
 ## Development
 

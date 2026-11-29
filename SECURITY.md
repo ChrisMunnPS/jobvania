@@ -7,6 +7,7 @@ document explains the trust model and how to report a problem.
 
 | Version | Supported |
 | --- | --- |
+| 1.1.x | Yes |
 | 1.0.x | Yes |
 
 ## Trust model
@@ -17,7 +18,9 @@ as hostile:
 - Scores are never accepted from the client. The server recomputes them from
   the submitted event log using `lib/core.js`.
 - Event logs are bounded (2,000 events, one hour) and checked for monotonic
-  timestamps, known event types and physically possible rates.
+  timestamps, known event types and physically possible rates. Board-specific
+  rules require evidence of the claimed mode, including all seven bosses for a
+  rush run and the server's current UTC seed for a daily run.
 - Session tokens are HMAC-SHA256 signed, IP-bound, five-minute-lived and
   single-use. Comparison is constant-time.
 - Display names are normalised and stripped of markup, control characters and

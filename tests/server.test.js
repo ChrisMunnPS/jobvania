@@ -22,9 +22,13 @@ function validBody(overrides) {
     { t: 1000, type: 'kill' }, { t: 8000, type: 'stage' },
     { t: 16000, type: 'kill' }, { t: 30000, type: 'stage' }
   ];
-  const run = { board: 'streak', durationMs: 35000, events, version: COrVersion() };
+  const run = { board: 'streak', mode: 'classic', seed: 12345, day: Core.utcDay(NOW),
+    durationMs: 35000, events, version: COrVersion() };
   const body = {
     board: run.board,
+    mode: run.mode,
+    seed: run.seed,
+    day: run.day,
     durationMs: run.durationMs,
     events: run.events,
     version: run.version,
@@ -91,7 +95,8 @@ test('speed board requires a completed run', () => {
     { t: 1000, type: 'stage' }, { t: 2000, type: 'stage' }, { t: 3000, type: 'stage' },
     { t: 4000, type: 'stage' }, { t: 5000, type: 'stage' }, { t: 34000, type: 'offer' }
   ];
-  const run = { board: 'speed', durationMs: 35000, events, version: Core.VERSION };
+  const run = { board: 'speed', mode: 'classic', seed: 12345, day: Core.utcDay(NOW),
+    durationMs: 35000, events, version: Core.VERSION };
   body.events = events;
   body.board = 'speed';
   body.checksum = Core.fnv1a(Core.canonicalRun(run));
@@ -99,11 +104,53 @@ test('speed board requires a completed run', () => {
   assert.equal(check(body).ok, true);
 });
 
+test('combo, rush and daily boards enforce their own run requirements', () => {
+  const combo = validBody({ board: 'combo', events: [
+    { t: 1000, type: 'kill' }, { t: 1800, type: 'kill' }, { t: 2600, type: 'kill' }
+  ] });
+  combo.checksum = Core.fnv1a(Core.canonicalRun({ board: combo.board, mode: combo.mode, seed: combo.seed,
+    day: combo.day, durationMs: combo.durationMs, events: combo.events, version: combo.version }));
+  combo.score = Core.computeRun(combo).score;
+  assert.equal(check(combo).ok, true);
+
+  const shortCombo = validBody({ board: 'combo' });
+  shortCombo.checksum = Core.fnv1a(Core.canonicalRun({ board: shortCombo.board, mode: shortCombo.mode,
+    seed: shortCombo.seed, day: shortCombo.day, durationMs: shortCombo.durationMs,
+    events: shortCombo.events, version: shortCombo.version }));
+  shortCombo.score = Core.computeRun(shortCombo).score;
+  assert.match(check(shortCombo).reason, /chain of three/);
+
+  const bosses = Array.from({ length: 7 }, (_, i) => ({ t: (i + 1) * 4000, type: 'boss' }));
+  const rushBody = validBody({ board: 'rush', mode: 'rush', events: bosses });
+  rushBody.checksum = Core.fnv1a(Core.canonicalRun({ board: rushBody.board, mode: rushBody.mode,
+    seed: rushBody.seed, day: rushBody.day, durationMs: rushBody.durationMs,
+    events: rushBody.events, version: rushBody.version }));
+  rushBody.score = Core.computeRun(rushBody).score;
+  assert.equal(check(rushBody).ok, true);
+  assert.equal(check(validBody({ board: 'rush', mode: 'rush' })).ok, false);
+
+  const day = Core.utcDay(NOW);
+  const dailyBody = validBody({ board: 'daily', mode: 'daily', day, seed: Core.dailySeed(day) });
+  dailyBody.checksum = Core.fnv1a(Core.canonicalRun({ board: dailyBody.board, mode: dailyBody.mode,
+    seed: dailyBody.seed, day: dailyBody.day, durationMs: dailyBody.durationMs,
+    events: dailyBody.events, version: dailyBody.version }));
+  dailyBody.score = Core.computeRun(dailyBody).score;
+  assert.equal(check(dailyBody).ok, true);
+  assert.match(check(validBody({ board: 'daily', mode: 'daily', day, seed: 999 })).reason, /seed/);
+  const staleDay = validBody({ board: 'daily', mode: 'daily', day: '2020-01-01',
+    seed: Core.dailySeed('2020-01-01') });
+  staleDay.checksum = Core.fnv1a(Core.canonicalRun({ board: staleDay.board, mode: staleDay.mode,
+    seed: staleDay.seed, day: staleDay.day, durationMs: staleDay.durationMs,
+    events: staleDay.events, version: staleDay.version }));
+  staleDay.score = Core.computeRun(staleDay).score;
+  assert.match(check(staleDay).reason, /today/);
+});
+
 test('death and impossible logs cannot be posted', () => {
   const dead = validBody();
   dead.events.push({ t: 34000, type: 'death' });
-  dead.checksum = Core.fnv1a(Core.canonicalRun({ board: dead.board, durationMs: dead.durationMs,
-    events: dead.events, version: dead.version }));
+  dead.checksum = Core.fnv1a(Core.canonicalRun({ board: dead.board, mode: dead.mode, seed: dead.seed,
+    day: dead.day, durationMs: dead.durationMs, events: dead.events, version: dead.version }));
   assert.equal(check(dead).ok, false);
 
   const fast = validBody({ durationMs: 10000 });
@@ -130,8 +177,16 @@ test('store ranks, persists and reloads with sanitised rows', () => {
   store.add({ id: 'aaaaaaaaaaaaaaaa', board: 'streak', name: 'A', score: 100, durationMs: 35000, at: NOW });
   store.add({ id: 'bbbbbbbbbbbbbbbb', board: 'streak', name: 'B', score: 300, durationMs: 35000, at: NOW });
   store.add({ id: 'cccccccccccccccc', board: 'speed', name: 'C', score: 90000, durationMs: 90000, at: NOW });
+  store.add({ id: 'dddddddddddddddd', board: 'combo', name: 'D', score: 400, durationMs: 35000, at: NOW });
+  store.add({ id: 'eeeeeeeeeeeeeeee', board: 'rush', name: 'E', score: 60000, durationMs: 60000, at: NOW });
+  store.add({ id: 'ffffffffffffffff', board: 'daily', name: 'F', score: 250, durationMs: 35000, at: NOW });
   assert.equal(store.top('streak')[0].score, 300);
   assert.equal(store.top('speed')[0].score, 90000);
+  assert.equal(store.top('combo')[0].name, 'D');
+  assert.equal(store.top('rush')[0].name, 'E');
+  assert.equal(store.top('daily')[0].name, 'F');
+  assert.equal(store.top('unknown').length, 0);
+  assert.equal(store.rank('unknown', 'x'), null);
   const reloaded = new L.RankedStore(file, 100);
   assert.equal(reloaded.top('streak')[0].name, 'B');
   assert.equal(reloaded.rank('streak', 'aaaaaaaaaaaaaaaa'), 2);

@@ -6,7 +6,7 @@ const C = require('../lib/core.js');
 
 function run(overrides) {
   const base = {
-    board: 'streak',
+    board: 'streak', mode: 'classic', seed: 12345, day: '',
     durationMs: 35000,
     events: [{ t: 1000, type: 'kill' }, { t: 6000, type: 'stage' }, { t: 30000, type: 'kill' }],
     version: C.VERSION
@@ -15,9 +15,11 @@ function run(overrides) {
 }
 
 test('version and schema constants are stable', () => {
-  assert.equal(C.VERSION, '1.0.1');
-  assert.equal(C.SAVE_SCHEMA, 1);
-  assert.deepEqual(Object.keys(C.BOARDS), ['streak', 'speed']);
+  assert.equal(C.VERSION, '1.1.0');
+  assert.equal(C.SAVE_SCHEMA, 2);
+  assert.equal(C.EVENT_SCHEMA, 2);
+  assert.deepEqual(Object.keys(C.BOARDS), ['streak', 'speed', 'combo', 'rush', 'daily']);
+  assert.deepEqual(C.MODES, ['classic', 'rush', 'daily']);
 });
 
 test('computeRun derives the same score from an event log', () => {
@@ -45,6 +47,35 @@ test('speed board scores elapsed time and needs no streak', () => {
   }));
   assert.equal(result.score, 123456);
   assert.equal(result.offers, 1);
+});
+
+test('style combos reward fast chains and reset after a pause', () => {
+  const chained = C.computeRun(run({ board: 'combo', events: [
+    { t: 1000, type: 'kill' }, { t: 1800, type: 'kill' }, { t: 2600, type: 'kill' },
+    { t: 9000, type: 'kill' }, { t: 9700, type: 'kill' }
+  ] }));
+  assert.equal(chained.maxCombo, 3);
+  assert.equal(chained.styleBonus, 50);
+  assert.equal(chained.score, 3 * 100 + 5 * 5);
+
+  const broken = C.computeRun(run({ board: 'combo', events: [
+    { t: 1000, type: 'kill' }, { t: 10000, type: 'kill' }
+  ] }));
+  assert.equal(broken.maxCombo, 1);
+});
+
+test('rush scores elapsed time and daily runs derive a stable UTC seed', () => {
+  const rush = C.computeRun(run({ board: 'rush', mode: 'rush', durationMs: 91000,
+    events: Array.from({ length: 7 }, (_, i) => ({ t: (i + 1) * 10000, type: 'boss' })) }));
+  assert.equal(rush.score, 91000);
+  assert.equal(rush.bosses, 7);
+
+  const seed = C.dailySeed('2026-11-29');
+  assert.ok(seed >= 1 && seed <= 0xffffffff);
+  assert.equal(seed, C.dailySeed('2026-11-29'));
+  assert.notEqual(seed, C.dailySeed('2026-11-30'));
+  assert.equal(C.dailySeed('nope'), 0);
+  assert.equal(C.utcDay(Date.UTC(2026, 10, 29, 23, 59)), '2026-11-29');
 });
 
 test('impossible logs are rejected', () => {
@@ -97,12 +128,30 @@ test('corrupt saves are rejected and valid saves are clamped', () => {
   assert.deepEqual(save.relics, ['salary']);
   assert.equal(save.weapon, 'cover');
   assert.equal(save.coffee, 9);
+  assert.equal(save.schema, C.SAVE_SCHEMA);
+  assert.equal(save.mode, 'classic');
+  assert.equal(save.checkpointX, 0);
 });
 
-test('settings normalisation sanitises the stored name', () => {
-  const settings = C.normalizeSettings({ schema: 1, muted: 1, name: 'Sam\u0007O\'Neil' });
+test('v2 saves keep new modes, weapons and relics while clamping ranges', () => {
+  const save = C.normalizeSave({ schema: 2, mode: 'rush', day: '2026-11-29', checkpointX: 99999,
+    weapon: 'bypass', relics: ['portfolio', 'timezone', 'evil'], bestCombo: 40, will: 99 });
+  assert.equal(save.mode, 'rush');
+  assert.equal(save.day, '2026-11-29');
+  assert.equal(save.checkpointX, 20000);
+  assert.equal(save.weapon, 'bypass');
+  assert.deepEqual(save.relics, ['portfolio', 'timezone']);
+  assert.equal(save.bestCombo, 40);
+  assert.equal(save.will, 8);
+});
+
+test('settings normalisation sanitises the stored name and controller options', () => {
+  const settings = C.normalizeSettings({ schema: 1, muted: 1, name: 'Sam\u0007O\'Neil', rumble: false });
   assert.equal(settings.muted, true);
   assert.equal(settings.name, "SamO'Neil");
+  assert.equal(settings.rumble, false);
+  assert.equal(settings.gamepadPrompts, false);
+  assert.equal(settings.schema, C.SAVE_SCHEMA);
 });
 
 test('submission shape validation blocks bad payloads', () => {
@@ -110,6 +159,14 @@ test('submission shape validation blocks bad payloads', () => {
   assert.match(String(C.validateSubmissionShape({ board: 'cheat', score: 1 })), /board/);
   assert.match(String(C.validateSubmissionShape({ board: 'streak', name: 'A', score: 1.5 })), /score/);
   assert.match(String(C.validateSubmissionShape({ board: 'streak', name: 'A', score: 1, durationMs: 35000, version: '0.1' })), /version/);
+  const complete = { board: 'streak', name: 'A', score: 1, durationMs: 35000,
+    version: C.VERSION, checksum: 'a'.repeat(16), token: 't', mode: 'classic', seed: 12345, day: '' };
+  assert.equal(C.validateSubmissionShape(complete), null);
+  assert.match(String(C.validateSubmissionShape(Object.assign({}, complete, { mode: 'evil' }))), /mode/);
+  assert.match(String(C.validateSubmissionShape(Object.assign({}, complete, { mode: 'daily', day: '2026-11-29', seed: 9 }))), /seed/);
+  assert.equal(C.validateSubmissionShape(Object.assign({}, complete, {
+    mode: 'daily', day: '2026-11-29', seed: C.dailySeed('2026-11-29')
+  })), null);
 });
 
 test('formatTime is stable for negative and large values', () => {

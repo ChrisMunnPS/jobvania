@@ -115,6 +115,7 @@
   button.primary:hover { background: #efc069; }
   button.ghost { border-color: rgba(154,145,168,.3); color: var(--muted); }
   button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 10px 0; }
   .keys kbd {
@@ -143,6 +144,10 @@
     font: inherit; color: var(--ink); background: #100c18;
     border: 1px solid var(--line); border-radius: var(--radius);
     padding: 8px 10px; width: min(220px, 100%);
+  }
+  select {
+    font: inherit; color: var(--ink); background: #100c18;
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px;
   }
   .status { font-size: 11px; color: var(--muted); min-height: 18px; }
 
@@ -192,7 +197,7 @@
   </div>
 
   <footer>
-    <span>v1.0.1 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>v1.1.0 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
     <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
   </footer>
 

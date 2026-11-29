@@ -93,6 +93,9 @@ function validateRun(body, options) {
 
   const run = {
     board: body.board,
+    mode: body.mode,
+    seed: body.seed,
+    day: body.day || '',
     durationMs: body.durationMs,
     events: body.events,
     version: body.version
@@ -105,11 +108,29 @@ function validateRun(body, options) {
   if (computed.score !== body.score) {
     return { ok: false, reason: 'score disagrees with run log' };
   }
-  if (body.board === 'speed') {
-    const hasOffer = run.events.some((e) => e.type === 'offer');
-    if (!hasOffer || computed.stages < 4) return { ok: false, reason: 'speed board requires a completed run' };
+
+  const hasOffer = run.events.some((e) => e.type === 'offer');
+  if (body.board === 'speed' && (body.mode !== 'classic' || !hasOffer || computed.stages < 4)) {
+    return { ok: false, reason: 'speed board requires a completed classic run' };
   }
-  if (body.board === 'streak' && body.durationMs < 30000) {
+  if (body.board === 'streak' && body.mode !== 'classic') {
+    return { ok: false, reason: 'streak board requires a classic run' };
+  }
+  if (body.board === 'combo' && computed.maxCombo < 3) {
+    return { ok: false, reason: 'combo board requires a chain of three' };
+  }
+  if (body.board === 'rush' && (body.mode !== 'rush' || computed.bosses < 7)) {
+    return { ok: false, reason: 'rush board requires all seven bosses' };
+  }
+  if (body.board === 'daily') {
+    const today = Core.utcDay(now);
+    const tomorrow = Core.utcDay(now + 86400000);
+    const yesterday = Core.utcDay(now - 86400000);
+    if (body.mode !== 'daily' || [today, tomorrow, yesterday].indexOf(body.day) === -1) {
+      return { ok: false, reason: 'daily run is not from today' };
+    }
+  }
+  if (body.durationMs < 30000) {
     return { ok: false, reason: 'run too short' };
   }
   if (run.events.some((e) => e.type === 'death')) {
@@ -154,7 +175,7 @@ class RankedStore {
   constructor(file, maxEntries) {
     this.file = file;
     this.maxEntries = maxEntries || 100;
-    this.boards = { streak: [], speed: [] };
+    this.boards = Object.fromEntries(Object.keys(Core.BOARDS).map((board) => [board, []]));
     this.load();
   }
 
@@ -188,13 +209,17 @@ class RankedStore {
   }
 
   rank(board, id) {
-    const index = this.boards[board].findIndex((entry) => entry.id === id);
+    const list = this.boards[board];
+    if (!list) return null;
+    const index = list.findIndex((entry) => entry.id === id);
     return index === -1 ? null : index + 1;
   }
 
   top(board, limit) {
+    const list = this.boards[board];
+    if (!list) return [];
     const n = Core.clamp(Core.safeInt(limit, 20, 1, 100), 1, 100);
-    return this.boards[board].slice(0, n).map((e) => ({ ...e }));
+    return list.slice(0, n).map((e) => ({ ...e }));
   }
 
   save() {

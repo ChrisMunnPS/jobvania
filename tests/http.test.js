@@ -68,9 +68,11 @@ test('session + score flow verifies and publishes a run', async () => {
     const { token } = await sessionRes.json();
 
     const events = [{ t: 1000, type: 'kill' }, { t: 9000, type: 'stage' }, { t: 31000, type: 'kill' }];
-    const run = { board: 'streak', durationMs: 35000, events, version: Core.VERSION };
+    const run = { board: 'streak', mode: 'classic', seed: 12345, day: Core.utcDay(Date.now()),
+      durationMs: 35000, events, version: Core.VERSION };
     const body = {
-      board: 'streak', durationMs: 35000, events, version: Core.VERSION,
+      board: 'streak', mode: 'classic', seed: 12345, day: run.day,
+      durationMs: 35000, events, version: Core.VERSION,
       checksum: Core.fnv1a(Core.canonicalRun(run)),
       name: 'QA <script>alert(1)</script>',
       score: Core.computeRun(run).score,
@@ -111,10 +113,11 @@ test('rate limits are enforced per client', async () => {
 test('tokens bound to a client cannot be replayed from another IP header', async () => {
   await withServer(async (base, app, config) => {
     const { token } = L.createToken(config.secret, '198.51.100.4', Date.now(), 300000);
-    const run = { board: 'streak', durationMs: 35000,
-      events: [{ t: 1000, type: 'kill' }], version: Core.VERSION };
+    const run = { board: 'streak', mode: 'classic', seed: 12345, day: Core.utcDay(Date.now()),
+      durationMs: 35000, events: [{ t: 1000, type: 'kill' }], version: Core.VERSION };
     const body = {
-      board: 'streak', durationMs: 35000, events: run.events, version: Core.VERSION,
+      board: 'streak', mode: 'classic', seed: 12345, day: run.day,
+      durationMs: 35000, events: run.events, version: Core.VERSION,
       checksum: Core.fnv1a(Core.canonicalRun(run)), name: 'Mallory',
       score: Core.computeRun(run).score, token
     };

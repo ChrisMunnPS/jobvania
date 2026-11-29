@@ -30,10 +30,25 @@
   ];
 
   var WEAPONS = [
-    { id: 'cover', name: 'COVER LETTER', cost: 2, hint: 'Cheap paper projectile' },
-    { id: 'referral', name: 'REFERRAL WHIP', cost: 5, hint: 'Piercing. Ignores gatekeepers.' },
-    { id: 'darkmode', name: 'DARK MODE', cost: 3, hint: '6s shield vs ghosting' }
+    { id: 'cover', name: 'COVER LETTER', cost: 2, hint: 'Cheap paper projectile', glyph: 'X' },
+    { id: 'referral', name: 'REFERRAL WHIP', cost: 5, hint: 'Piercing. Ignores gatekeepers.', glyph: 'X' },
+    { id: 'darkmode', name: 'DARK MODE', cost: 3, hint: '6s shield vs ghosting', glyph: 'X' },
+    { id: 'reference', name: 'REFERENCE CHECK', cost: 4, hint: 'Homing. Finds the right contact.', glyph: 'X' },
+    { id: 'standup', name: 'STANDUP MEETING', cost: 5, hint: 'Staggers every enemy on screen.', glyph: 'X' },
+    { id: 'bypass', name: 'ATS BYPASS', cost: 7, hint: 'Dash through gatekeepers.', glyph: 'X' }
   ];
+
+  var RELIC_IDS = ['salary', 'whisperer', 'portfolio', 'timezone'];
+  var RELIC_NAMES = {
+    salary: 'SALARY TRANSPARENCY', whisperer: 'ATS WHISPERER',
+    portfolio: 'PORTFOLIO', timezone: 'TIMEZONE DIFFERENCE'
+  };
+
+  var PAD_BUTTONS = Object.freeze({
+    jump: 0, attack: 1, sub: 2, cycle: 3, prev: 4, next: 5,
+    coffee: 6, confirm: 0, back: 1, pause: 9,
+    up: 12, down: 13, padLeft: 14, padRight: 15
+  });
 
   var BOSS_NAMES = {
     shredder: 'THE RESUME SHREDDER',
@@ -58,6 +73,13 @@
   var settings = loadSettings();
   var keys = Object.create(null);
   var edges = Object.create(null);
+  var padHeld = Object.create(null);
+  var padEdges = Object.create(null);
+  var pad = { index: -1, previous: [], current: null, active: false, announced: false };
+  var overlayKind = 'title';
+  var inputMode = 'keys';
+  var pendingMode = 'classic';
+  var pendingSeed = 0;
   var audio = null;
   var G = null;
   var lastFrame = 0;
@@ -69,7 +91,10 @@
     try { return C.normalizeSettings(localStorage.getItem(C.STORAGE.settings)) || defaultSettings(); }
     catch (err) { return defaultSettings(); }
   }
-  function defaultSettings() { return { schema: C.SAVE_SCHEMA, muted: false, reducedMotion: false, highContrast: false, name: 'ANON' }; }
+  function defaultSettings() {
+    return { schema: C.SAVE_SCHEMA, muted: false, reducedMotion: false,
+      highContrast: false, rumble: true, gamepadPrompts: true, name: 'ANON' };
+  }
   function saveSettings() {
     try { localStorage.setItem(C.STORAGE.settings, JSON.stringify(settings)); } catch (err) { /* storage may be blocked */ }
     document.body.classList.toggle('reduced-motion', settings.reducedMotion);
@@ -92,6 +117,21 @@
       osc.start(); osc.stop(audio.currentTime + (duration || 0.08));
     } catch (err) { audio = null; }
   }
+
+  function rumble(strength, duration) {
+    if (!settings.rumble || !pad.current || !pad.current.vibrationActuator) return;
+    try {
+      var effect = {
+        startDelay: 0, duration: duration || 90,
+        weakMagnitude: strength > 0.7 ? 0.45 : 0.2,
+        strongMagnitude: strength > 0.7 ? 0.85 : 0.35
+      };
+      var result = pad.current.vibrationActuator.playEffect('dual-rumble', effect);
+      if (result && typeof result.catch === 'function') result.catch(function () { /* unsupported pad */ });
+    } catch (err) { /* haptics are optional */ }
+  }
+
+  function held(name) { return !!keys[name] || !!padHeld[name]; }
 
   /* ------------------------------------------------------------------ state */
 
@@ -126,7 +166,9 @@
       clout: Math.round(p.clout),
       level: p.level, xp: p.xp, kudos: G.kudos,
       relics: p.relics, weapon: p.weapon, coffee: p.coffee,
-      seed: G.seed, offerSeen: G.ending === 'offer'
+      seed: G.seed, offerSeen: G.ending === 'offer',
+      mode: G.mode, day: G.day, checkpointX: Math.round(G.checkpointX),
+      bestCombo: G.maxCombo
     };
     try { localStorage.setItem(C.STORAGE.save, JSON.stringify(save)); } catch (err) { /* ignore */ }
   }
@@ -134,6 +176,12 @@
 
   function startRun(resume) {
     var save = resume ? readSave() : null;
+    /* A daily save from a previous UTC day would carry an unpostable seed. */
+    if (save && save.mode === 'daily' && save.day !== C.utcDay(Date.now())) {
+      pendingMode = 'daily';
+      pendingSeed = C.dailySeed(C.utcDay(Date.now()));
+      save = null;
+    }
     var seed = save ? save.seed : (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
     G = {
       screen: 'playing', stage: save ? C.clamp(save.stage, 0, 4) : 0,
@@ -144,16 +192,46 @@
       time: 0, elapsedMs: 0, events: [],
       kudos: save ? save.kudos : 0,
       deaths: 0, streak: 0, bestStreak: 0, lastGhostAt: 0,
+      combo: 0, maxCombo: 0, comboTimer: 0,
       boss: null, bossTriggered: false, nextId: 1,
       wave: 0, waveTimer: 0, coffeeUsed: false, secretPath: false,
       internal: null, internalTimer: 0, ending: null,
       message: null, messageTimer: 0, result: null, deathTimer: 0,
-      submitState: 'idle', board: 'streak', localBoard: readBoard()
+      submitState: 'idle', board: 'streak', localBoard: readBoard(),
+      mode: save ? save.mode : pendingMode,
+      day: save && save.day ? save.day : C.utcDay(Date.now()),
+      checkpointX: save ? save.checkpointX : 72,
+      checkpoints: [], checkpointIndex: 0,
+      rushQueue: [], rushIndex: 0
     };
-    loadStage(G.stage);
+    pendingMode = 'classic'; pendingSeed = 0;
+    if (G.mode === 'daily') { G.seed = pendingSeed || C.dailySeed(G.day); G.rng = C.makeRng(G.seed); G.board = 'daily'; }
+    if (G.mode === 'rush') { G.board = 'rush'; loadRushStage(); }
+    else loadStage(G.stage);
     hideOverlay();
     announce('Run started. ' + STAGES[G.stage].name);
     beep(440, 0.12, 'triangle', 0.04);
+  }
+
+  function startMode(mode) {
+    pendingMode = mode;
+    pendingSeed = mode === 'daily' ? C.dailySeed(C.utcDay(Date.now())) : 0;
+    startRun(false);
+  }
+
+  function loadRushStage() {
+    G.worldWidth = 1100;
+    G.platforms = [{ x: 0, y: GROUND, w: G.worldWidth, h: 88 }];
+    G.checkpoints = [];
+    G.enemies.length = 0; G.shots.length = 0; G.pickups.length = 0;
+    G.player.x = 90; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
+    G.cameraX = 0;
+    G.rushQueue = ['shredder', 'wraith', 'panel0', 'panel1', 'panel2', 'panel3', 'dracula'];
+    G.rushIndex = 0;
+    showMessage('BOSS RUSH', 'Seven interviewers. No breaks.', 2.4);
+    announce('Boss rush started');
+    spawnBoss(G.rushQueue[0]);
+    writeSave();
   }
 
   function loadStage(index) {
@@ -174,8 +252,12 @@
     for (var gx = 240; gx < stage.len - 420; gx += 420 + Math.floor(rng() * 280)) {
       spawnEnemy(stage.mix[Math.floor(rng() * stage.mix.length)], gx, GROUND - 44);
     }
-    G.player.x = 72; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
-    G.cameraX = 0;
+    G.checkpoints = [];
+    for (var cx = 700; cx < stage.len - 1300; cx += 850) G.checkpoints.push(cx);
+    G.checkpointIndex = 0;
+    if (G.checkpointX < 72 || G.checkpointX > G.worldWidth - 100) G.checkpointX = 72;
+    G.player.x = G.checkpointX; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
+    G.cameraX = C.clamp(G.player.x - W * 0.42, 0, Math.max(0, G.worldWidth - W));
     showMessage(stage.name, stage.sub, 2.6);
     writeSave();
   }
@@ -223,9 +305,11 @@
   }
 
   function spawnShot(kind, x, y, vx, vy, damage, ghost) {
+    var friendly = kind === 'cover' || kind === 'referral' || kind === 'reference';
+    var slow = !friendly && G.player.relics.indexOf('timezone') !== -1 ? 0.68 : 1;
     G.shots.push({ kind: kind, x: x, y: y, w: kind === 'sheet' ? 20 : 12, h: kind === 'sheet' ? 12 : 12,
-      vx: vx, vy: vy, damage: damage || 1, ghost: !!ghost, life: 3, friendly: kind === 'cover' || kind === 'referral',
-      pierce: kind === 'referral' ? 3 : 0 });
+      vx: vx * slow, vy: vy * slow, damage: damage || 1, ghost: !!ghost, life: 3,
+      friendly: friendly, pierce: kind === 'referral' ? 3 : 0 });
   }
 
   function spawnBoss(kind) {
@@ -285,11 +369,18 @@
   window.addEventListener('keydown', function (e) {
     var name = keyName(e);
     if (['left', 'right', 'jump', 'attack', 'sub', 'coffee', 'pause', 'enter'].indexOf(name) !== -1) e.preventDefault();
+    inputMode = 'keys';
     if (!keys[name]) edges[name] = true;
     keys[name] = true;
-    if (name === 'mute') { settings.muted = !settings.muted; saveSettings(); showOverlay('settings'); }
-    if (name === 'pause' && G && (G.screen === 'playing' || G.screen === 'paused')) togglePause();
-    if (name === 'enter' && (!overlay.hidden || (G && G.screen === 'title'))) handleEnter();
+    if (name === 'mute') { settings.muted = !settings.muted; saveSettings(); showOverlay('settings'); return; }
+    if (name === 'pause' && G && (G.screen === 'playing' || G.screen === 'paused')) { togglePause(); return; }
+    if (name === 'enter' && (!overlay.hidden || (G && G.screen === 'title'))) { handleEnter(); return; }
+    if (!overlay.hidden) {
+      if (name === 'left' || name === 'up') moveFocus(-1);
+      else if (name === 'right' || name === 'down') moveFocus(1);
+      else if (name === 'attack') clickFocused();
+      else if (name === 'sub') menuBack();
+    }
   });
 
   window.addEventListener('keyup', function (e) { keys[keyName(e)] = false; });
@@ -317,6 +408,146 @@
     if (document.hidden && G && G.screen === 'playing') togglePause();
   });
 
+  /* ------------------------------------------------------------- gamepad */
+
+  function menuButtons() {
+    return Array.prototype.slice.call(overlay.querySelectorAll('button:not([disabled])'));
+  }
+
+  function moveFocus(direction) {
+    if (overlay.hidden) return;
+    var buttons = menuButtons();
+    if (!buttons.length) return;
+    var index = buttons.indexOf(document.activeElement);
+    if (index === -1) index = 0;
+    else index = (index + direction + buttons.length) % buttons.length;
+    buttons[index].focus();
+  }
+
+  function clickFocused() {
+    if (overlay.hidden) return;
+    var buttons = menuButtons();
+    var target = buttons.indexOf(document.activeElement) === -1 ? buttons[0] : document.activeElement;
+    if (target) { target.click(); rumble(0.2, 40); }
+  }
+
+  function menuBack() {
+    if (overlay.hidden) return;
+    if (overlayKind === 'controls' || overlayKind === 'settings' || overlayKind === 'leaderboard') showOverlay(G && G.screen === 'paused' ? 'pause' : 'title');
+    else if (overlayKind === 'pause') togglePause();
+    rumble(0.2, 40);
+  }
+
+  function padPressed(index) {
+    var current = pad.current;
+    if (!current || !current.buttons[index]) return false;
+    var b = current.buttons[index];
+    return b.pressed === true || b.value > 0.5;
+  }
+
+  function padEdge(action) {
+    var index = PAD_BUTTONS[action];
+    if (index == null) return false;
+    return padPressed(index) && !pad.previous[index];
+  }
+
+  function axis(name) {
+    var current = pad.current;
+    if (!current || !current.axes) return 0;
+    var value = current.axes[name === 'horizontal' ? 0 : 1] || 0;
+    return Math.abs(value) > 0.5 ? value : 0;
+  }
+
+  function pollPad(now) {
+    var list = [];
+    try { list = navigator.getGamepads ? navigator.getGamepads() : []; }
+    catch (err) { list = []; }
+
+    var candidate = pad.index >= 0 ? list[pad.index] : null;
+    if (!candidate) {
+      candidate = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i]) {
+          pad.index = i;
+          candidate = list[i];
+          break;
+        }
+      }
+      if (!candidate) pad.index = -1;
+    }
+
+    /* Pressing Start on another connected pad makes it the active controller. */
+    for (var j = 0; j < list.length; j++) {
+      var other = list[j];
+      if (!other || j === pad.index || !other.buttons[PAD_BUTTONS.pause]) continue;
+      if (other.buttons[PAD_BUTTONS.pause].pressed && now - (pad.switchAt || 0) > 600) {
+        pad.index = j; candidate = other; pad.switchAt = now;
+        showMessage('CONTROLLER ' + (j + 1) + ' ACTIVE', '', 1.2);
+      }
+    }
+
+    pad.current = candidate || null;
+    if (!candidate) {
+      Object.keys(padHeld).forEach(function (key) { padHeld[key] = false; });
+      pad.previous = [];
+      pad.axisUp = pad.axisDown = pad.axisLeft = pad.axisRight = false;
+      return;
+    }
+
+    if (!pad.announced) {
+      pad.announced = true;
+      announce('Controller connected: ' + candidate.id);
+      if (!overlay.hidden) showMessage('CONTROLLER CONNECTED', candidate.id.slice(0, 30), 1.8);
+    }
+    pad.active = true;
+    var menuOpen = !overlay.hidden;
+    var dx = axis('horizontal');
+    var dy = axis('vertical');
+
+    if (menuOpen) {
+      padHeld.left = false; padHeld.right = false; padHeld.jump = false;
+      /* Axis directions are edges too, so a held stick does not spin the menu. */
+      var up = padEdge('up') || (dy < -0.5 && !pad.axisUp);
+      var downEdge = padEdge('down') || (dy > 0.5 && !pad.axisDown);
+      var leftEdge = padEdge('padLeft') || (dx < -0.5 && !pad.axisLeft);
+      var rightEdge = padEdge('padRight') || (dx > 0.5 && !pad.axisRight);
+      pad.axisUp = dy < -0.5; pad.axisDown = dy > 0.5;
+      pad.axisLeft = dx < -0.5; pad.axisRight = dx > 0.5;
+      if (up || leftEdge) moveFocus(-1);
+      if (downEdge || rightEdge) moveFocus(1);
+      if (padEdge('confirm')) { inputMode = 'pad'; clickFocused(); }
+      if (padEdge('back')) { inputMode = 'pad'; menuBack(); }
+    } else {
+      padHeld.left = dx < -0.5 || padPressed(PAD_BUTTONS.padLeft);
+      padHeld.right = dx > 0.5 || padPressed(PAD_BUTTONS.padRight);
+      padHeld.jump = padPressed(PAD_BUTTONS.jump);
+      if (padEdge('jump')) { edges.jump = true; inputMode = 'pad'; }
+      if (padEdge('attack')) { edges.attack = true; inputMode = 'pad'; }
+      if (padEdge('sub')) { edges.sub = true; inputMode = 'pad'; }
+      if (padEdge('cycle')) { edges.next = true; inputMode = 'pad'; }
+      if (padEdge('prev')) { edges.prev = true; inputMode = 'pad'; }
+      if (padEdge('next')) { edges.next = true; inputMode = 'pad'; }
+      if (padEdge('coffee')) { edges.coffee = true; inputMode = 'pad'; }
+    }
+    if (padEdge('pause') && G && (G.screen === 'playing' || G.screen === 'paused')) {
+      inputMode = 'pad'; togglePause();
+    }
+
+    for (var b = 0; b < candidate.buttons.length; b++) {
+      pad.previous[b] = padPressed(b);
+    }
+  }
+
+  window.addEventListener('gamepadconnected', function () { pad.announced = false; });
+  window.addEventListener('gamepaddisconnected', function (e) {
+    if (e.gamepad && e.gamepad.index === pad.index) {
+      pad.index = -1; pad.current = null; pad.announced = false;
+      Object.keys(padHeld).forEach(function (key) { padHeld[key] = false; });
+      announce('Controller disconnected');
+      if (G && G.screen === 'playing') showMessage('CONTROLLER DISCONNECTED', 'Keyboard still works.', 1.6);
+    }
+  });
+
   function consume(name) { var v = !!edges[name]; edges[name] = false; return v; }
 
   function togglePause() {
@@ -327,7 +558,11 @@
   function handleEnter() {
     if (!G || G.screen === 'title') startRun(false);
     else if (G.screen === 'dead') restartFromCheckpoint();
-    else if (G.screen === 'won') startRun(false);
+    else if (G.screen === 'won') {
+      if (G.mode === 'rush') startMode('rush');
+      else if (G.mode === 'daily') startMode('daily');
+      else startRun(false);
+    }
   }
 
   /* ----------------------------------------------------------------- combat */
@@ -336,14 +571,20 @@
     if (enemy.dead) return;
     var dmg = amount;
     var hasWhisperer = G.player.relics.indexOf('whisperer') !== -1;
-    if (hasWhisperer && (enemy.type === 'filter' || source === 'referral')) dmg *= 2;
+    if (hasWhisperer && (enemy.type === 'filter' || source === 'referral' || source === 'reference')) dmg *= 2;
     if (enemy.ghost && G.player.shield > 0) dmg *= 1.5;
     enemy.hp -= dmg;
     enemy.hitFlash = 0.14;
     pop(enemy.x + enemy.w / 2, enemy.y - 6, Math.round(dmg), enemy.color);
     if (enemy.hp <= 0) {
       enemy.dead = true;
-      logEvent('kill'); addKudos(10);
+      logEvent('kill');
+      addKudos(G.player.relics.indexOf('portfolio') !== -1 ? 13 : 10);
+      G.combo++;
+      G.comboTimer = 2.5;
+      G.maxCombo = Math.max(G.maxCombo, G.combo);
+      if (G.combo > 1) pop(enemy.x + enemy.w / 2, enemy.y - 22, 'x' + G.combo + ' STYLE', '#d9a441');
+      rumble(0.25, 45);
       burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, enemy.color, 10);
       G.player.xp += 8;
       G.player.clout = Math.min(G.player.maxClout, G.player.clout + 0.5);
@@ -356,8 +597,9 @@
       }
       beep(180, 0.08, 'square', 0.035);
       if (G.rng() > 0.82) {
-        var isRelic = G.rng() > 0.6 && G.player.relics.length < 2;
-        G.pickups.push({ kind: isRelic ? (G.rng() > 0.5 ? 'salary' : 'whisperer') : 'coffee',
+        var remaining = RELIC_IDS.filter(function (id) { return G.player.relics.indexOf(id) === -1; });
+        var isRelic = G.rng() > 0.62 && remaining.length && G.player.relics.length < 4;
+        G.pickups.push({ kind: isRelic ? remaining[Math.floor(G.rng() * remaining.length)] : 'coffee',
           x: enemy.x, y: enemy.y - 4, t: 0 });
       }
     }
@@ -384,7 +626,16 @@
       logEvent('boss');
       burst(b.x + b.w / 2, b.y + b.h / 2, '#c43d52', 20);
       beep(90, 0.5, 'sawtooth', 0.06);
-      if (b.kind.indexOf('panel') === 0) {
+      rumble(1, 180);
+      if (G.mode === 'rush') {
+        G.rushIndex++;
+        if (G.rushIndex >= G.rushQueue.length) finishRun('rush');
+        else {
+          var wait = 1.4;
+          G.pops.push({ x: b.x, y: b.y - 30, text: '', color: '', life: wait,
+            onEnd: function () { spawnBoss(G.rushQueue[G.rushIndex]); } });
+        }
+      } else if (b.kind.indexOf('panel') === 0) {
         var delay = 1.2;
         G.pops.push({ x: b.x, y: b.y - 30, text: '', color: '', life: delay, onEnd: nextPanelBoss });
       } else if (b.kind === 'dracula') {
@@ -405,7 +656,8 @@
     G.shake = settings.reducedMotion ? 0 : 7;
     pop(p.x, p.y - 16, '-' + dmg + ' WILL', '#ff7591');
     beep(140, 0.18, 'sawtooth', 0.05);
-    if (ghost) { logEvent('ghostHit'); G.lastGhostAt = G.elapsedMs; G.streak = 0; }
+    rumble(0.8, 120);
+    if (ghost) { logEvent('ghostHit'); G.lastGhostAt = G.elapsedMs; G.streak = 0; G.combo = 0; }
     if (p.will <= 0) { p.will = 0; die(); }
   }
 
@@ -435,11 +687,28 @@
   function useSub() {
     var p = G.player;
     var w = WEAPONS.filter(function (x) { return x.id === p.weapon; })[0] || WEAPONS[0];
-    if (p.clout < w.cost) { showMessage('NOT ENOUGH CLOUT', 'Try a referral.', 1); return; }
+    if (p.clout < w.cost) { showMessage('NOT ENOUGH CLOUT', 'Try a cheaper tool.', 1); return; }
     p.clout -= w.cost;
+    rumble(0.35, 60);
     if (w.id === 'cover') spawnShot('cover', p.x + p.dir * 20, p.y + 10, p.dir * 420, 0, 5);
     else if (w.id === 'referral') spawnShot('referral', p.x + p.dir * 20, p.y + 12, p.dir * 560, 0, 14);
-    else { p.shield = 6; pop(p.x, p.y - 22, 'DARK MODE ON', '#6fd6d2'); }
+    else if (w.id === 'reference') spawnShot('reference', p.x + p.dir * 20, p.y + 12, p.dir * 300, -40, 8);
+    else if (w.id === 'standup') {
+      showMessage('STANDUP MEETING', 'Everyone align. Nobody speaks.', 1.4);
+      G.enemies.forEach(function (e) {
+        if (!e.dead && Math.abs(e.x - G.cameraX - W / 2) < W / 2) { damageEnemy(e, 6, 'standup'); e.stun = 1.6; }
+      });
+      if (G.boss && !G.boss.dead) G.boss.stun = 1.6;
+    } else if (w.id === 'bypass') {
+      var from = p.x;
+      p.x = C.clamp(p.x + p.dir * 190, 0, G.worldWidth - p.w);
+      p.invuln = Math.max(p.invuln, 0.45);
+      G.enemies.forEach(function (e) {
+        if (!e.dead && e.x > Math.min(from, p.x) - e.w && e.x < Math.max(from, p.x) + p.w) damageEnemy(e, 10, 'bypass');
+      });
+      if (G.boss && !G.boss.dead && G.boss.x > Math.min(from, p.x) - G.boss.w && G.boss.x < Math.max(from, p.x) + p.w) damageBoss(10, 'bypass');
+      burst(p.x, p.y + 20, '#6fd6d2', 8);
+    } else { p.shield = 6; pop(p.x, p.y - 22, 'DARK MODE ON', '#6fd6d2'); }
     beep(520, 0.1, 'triangle', 0.04);
   }
 
@@ -450,6 +719,7 @@
     G.coffeeUsed = true;
     pop(p.x, p.y - 22, '+2 WILL', '#d9a441');
     beep(720, 0.12, 'sine', 0.05);
+    rumble(0.2, 50);
   }
 
   function cycleWeapon(dir) {
@@ -489,11 +759,12 @@
     if (consume('attack')) attack();
     if (consume('sub')) useSub();
 
-    var moving = keys.left || keys.right;
+    var leftHeld = held('left'), rightHeld = held('right');
+    var moving = leftHeld || rightHeld;
     p.still = moving ? 0 : p.still + dt;
     var speed = G.player.shield > 0 ? 190 : 226;
-    if (keys.left && !keys.right) { p.vx = Math.max(p.vx - (p.onGround ? 2000 : 1100) * dt, -speed); p.dir = -1; }
-    else if (keys.right && !keys.left) { p.vx = Math.min(p.vx + (p.onGround ? 2000 : 1100) * dt, speed); p.dir = 1; }
+    if (leftHeld && !rightHeld) { p.vx = Math.max(p.vx - (p.onGround ? 2000 : 1100) * dt, -speed); p.dir = -1; }
+    else if (rightHeld && !leftHeld) { p.vx = Math.min(p.vx + (p.onGround ? 2000 : 1100) * dt, speed); p.dir = 1; }
     else p.vx *= Math.pow(0.0009, dt);
     p.x = C.clamp(p.x + p.vx * dt, 0, G.worldWidth - p.w);
 
@@ -519,6 +790,18 @@
     G.cameraX = C.clamp(p.x - W * 0.42, 0, Math.max(0, G.worldWidth - W));
     G.streak = Math.floor(Math.max(0, G.elapsedMs - G.lastGhostAt) / 1000);
     G.bestStreak = Math.max(G.bestStreak, G.streak);
+    if (G.comboTimer > 0) {
+      G.comboTimer -= dt;
+      if (G.comboTimer <= 0) G.combo = 0;
+    }
+    if (G.mode !== 'rush' && G.checkpointIndex < G.checkpoints.length && p.x >= G.checkpoints[G.checkpointIndex]) {
+      G.checkpointX = G.checkpoints[G.checkpointIndex];
+      G.checkpointIndex++;
+      showMessage('CHECKPOINT — RE-SUBMIT', 'Progress saved.', 1.6);
+      pop(p.x, p.y - 30, 'CHECKPOINT', '#6fd6d2');
+      rumble(0.4, 70);
+      writeSave();
+    }
 
     updateEnemies(dt);
     updateShots(dt);
@@ -527,7 +810,8 @@
     updateWaves(dt);
     updateParticles(dt);
 
-    if (p.x >= G.worldWidth - 110 && !G.boss && !(STAGES[G.stage].boss === 'waves' && G.wave < 6)) {
+    if (G.mode !== 'rush' && p.x >= G.worldWidth - 110 && !G.boss &&
+        !(STAGES[G.stage].boss === 'waves' && G.wave < 6)) {
       advanceStage();
     }
   }
@@ -571,10 +855,38 @@
     return false;
   }
 
+  function shotDamage(kind) {
+    if (kind === 'referral') return 14;
+    if (kind === 'reference') return 8;
+    return 5;
+  }
+
   function updateShots(dt) {
     var p = G.player;
     for (var i = G.shots.length - 1; i >= 0; i--) {
       var s = G.shots[i];
+      if (s.kind === 'reference') {
+        var target = null;
+        var best = 900;
+        for (var k = 0; k < G.enemies.length; k++) {
+          var candidate = G.enemies[k];
+          if (candidate.dead) continue;
+          var distance = Math.hypot(candidate.x - s.x, candidate.y - s.y);
+          if (distance < best) { best = distance; target = candidate; }
+        }
+        if (G.boss && !G.boss.dead) {
+          var bossDistance = Math.hypot(G.boss.x - s.x, G.boss.y - s.y);
+          if (bossDistance < best) { best = bossDistance; target = G.boss; }
+        }
+        if (target && best > 4) {
+          var tx = target.x + target.w / 2 - s.x;
+          var ty = target.y + target.h / 2 - s.y;
+          var tl = Math.max(1, Math.hypot(tx, ty));
+          var steer = Math.min(1, dt * 7);
+          s.vx += (tx / tl * 420 - s.vx) * steer;
+          s.vy += (ty / tl * 420 - s.vy) * steer;
+        }
+      }
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (s.kind === 'sheet') s.vy += 260 * dt;
       var remove = s.life <= 0 || s.x < G.cameraX - 60 || s.x > G.cameraX + W + 60 || s.y > H + 40;
@@ -583,7 +895,7 @@
         for (var j = 0; j < G.enemies.length; j++) {
           var e = G.enemies[j];
           if (!e.dead && overlap(s, e)) {
-            damageEnemy(e, s.kind === 'referral' ? 14 : 5, s.kind);
+            damageEnemy(e, shotDamage(s.kind), s.kind);
             hit = true;
             if (s.pierce > 0) { s.pierce--; s.x = e.x + (s.vx > 0 ? e.w : -s.w); }
             else remove = true;
@@ -591,7 +903,7 @@
           }
         }
         if (!remove && G.boss && !G.boss.dead && overlap(s, G.boss)) {
-          damageBoss(s.kind === 'referral' ? 14 : 5, s.kind);
+          damageBoss(shotDamage(s.kind), s.kind);
           remove = true;
         }
         if (!remove && G.internal && !G.internal.dead && overlap(s, G.internal)) {
@@ -679,7 +991,7 @@
     }
     if (overlap(p, b)) hurtPlayer(1, b.kind === 'wraith' || b.kind === 'dracula');
 
-    if (b.kind === 'dracula' && !G.internal && b.t > 32) {
+    if (G.mode !== 'rush' && b.kind === 'dracula' && !G.internal && b.t > 32) {
       G.internal = { x: b.x - 620, y: GROUND - 40, w: 24, h: 40, stun: 0 };
       showMessage('AN INTERNAL CANDIDATE HAS ENTERED', 'They seem very qualified.', 2.6);
     }
@@ -726,6 +1038,7 @@
   function advanceStage() {
     logEvent('stage'); addKudos(500);
     if (G.stage >= STAGES.length - 1) { finishRun(G.ending || 'offer'); return; }
+    G.checkpointX = 72;
     loadStage(G.stage + 1);
     beep(520, 0.22, 'triangle', 0.05);
   }
@@ -735,6 +1048,7 @@
     logEvent('death'); G.deaths++; G.result = buildResult(false);
     G.screen = 'dead'; G.deathTimer = 0;
     beep(80, 0.7, 'sawtooth', 0.06);
+    rumble(1, 260);
     announce('Added to talent pool. Application rejected.');
     showOverlay('dead');
   }
@@ -746,6 +1060,7 @@
     G.screen = 'won';
     clearSave();
     beep(660, 0.4, 'triangle', 0.06);
+    rumble(0.6, 200);
     announce('Run complete. ' + ending);
     showOverlay('won');
   }
@@ -753,11 +1068,14 @@
   function buildResult(won) {
     var run = {
       board: G.board,
+      mode: G.mode,
+      seed: G.seed,
+      day: G.day,
       durationMs: Math.max(30000, Math.round(G.elapsedMs)),
       events: G.events.slice(0, C.LIMITS.events),
       version: C.VERSION
     };
-    var computed = C.computeRun(run) || { score: 0, kills: 0, stages: 0, streakSeconds: 0, bosses: 0 };
+    var computed = C.computeRun(run) || { score: 0, kills: 0, stages: 0, streakSeconds: 0, bosses: 0, maxCombo: 0 };
     run.checksum = C.fnv1a(C.canonicalRun(run));
     run.name = settings.name;
     run.token = '';
@@ -772,10 +1090,12 @@
   function restartFromCheckpoint() {
     var p = G.player;
     p.will = p.maxWill; p.clout = 6; p.invuln = 1.2; p.shield = 0; p.interrupt = 0;
-    p.x = 72; p.y = GROUND - 38; p.vx = 0; p.vy = 0;
     G.screen = 'playing';
     G.events = []; G.elapsedMs = 0; G.lastGhostAt = 0; G.streak = 0;
-    loadStage(G.stage);
+    G.combo = 0; G.maxCombo = 0; G.comboTimer = 0;
+    if (G.mode === 'rush') loadRushStage();
+    else loadStage(G.stage);
+    showMessage('CHECKPOINT RETRY', 'Resuming from re-submission point.', 2);
     hideOverlay();
   }
 
@@ -881,6 +1201,15 @@
     ctx.globalAlpha = 1;
     ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'center';
     ctx.fillText('EXIT', exitX + 3, GROUND - 118);
+    for (var i = 0; i < G.checkpoints.length; i++) {
+      var cx = G.checkpoints[i];
+      var reached = i < G.checkpointIndex;
+      ctx.fillStyle = reached ? '#6fd6d2' : 'rgba(217,164,65,.45)';
+      ctx.fillRect(cx, GROUND - 74, 3, 74);
+      ctx.fillRect(cx - 8, GROUND - 80, 20, 6);
+      ctx.font = '8px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(reached ? 'CHECKPOINT' : 'RE-SUBMIT', cx + 2, GROUND - 84);
+    }
   }
 
   function drawPlayer(pal) {
@@ -972,7 +1301,8 @@
   function drawShots() {
     for (var i = 0; i < G.shots.length; i++) {
       var s = G.shots[i];
-      ctx.fillStyle = s.friendly ? (s.kind === 'referral' ? '#d9a441' : '#efe9d9') : (s.ghost ? '#c58cff' : '#8fb6ff');
+      var shotColor = { referral: '#d9a441', reference: '#6fd6d2', cover: '#efe9d9' }[s.kind];
+    ctx.fillStyle = shotColor || (s.ghost ? '#c58cff' : '#8fb6ff');
       ctx.fillRect(s.x, s.y, s.w, s.h);
     }
   }
@@ -985,6 +1315,10 @@
       ctx.fillRect(p.x, y, 16, 16);
       ctx.fillStyle = '#0b0714'; ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'center';
       ctx.fillText(p.kind === 'coffee' ? 'C' : 'R', p.x + 8, y + 12);
+      if (p.kind !== 'coffee') {
+        ctx.strokeStyle = '#d9a441'; ctx.globalAlpha = 0.7;
+        ctx.strokeRect(p.x - 1, y - 1, 18, 18); ctx.globalAlpha = 1;
+      }
     }
   }
 
@@ -1027,17 +1361,39 @@
     ctx.fillStyle = '#d9a441'; ctx.font = '15px ui-monospace, monospace';
     ctx.fillText('KUDOS ' + G.kudos, 274, 41);
 
+    var stageName = G.mode === 'rush' ? 'BOSS RUSH — ' + Math.min(G.rushIndex + 1, 7) + '/7'
+      : G.mode === 'daily' ? 'DAILY RUN — ' + G.day : STAGES[G.stage].name;
     ctx.textAlign = 'center'; ctx.font = '12px Georgia, serif'; ctx.fillStyle = '#efe9d9';
-    ctx.fillText(STAGES[G.stage].name, W / 2, 24);
+    ctx.fillText(stageName, W / 2, 24);
     ctx.font = '10px ui-monospace, monospace'; ctx.fillStyle = pal.accent;
-    ctx.fillText(C.formatTime(G.elapsedMs) + '  •  STREAK ' + G.streak + 's  •  ' + (STAGES[G.stage].boss === 'waves' ? 'ASSIGNMENT ' + Math.min(6, G.wave) + '/6' : 'BOSS ' + (G.boss && !G.boss.dead ? Math.ceil(G.boss.hp) + ' HP' : '—')), W / 2, 43);
+    var detail = G.mode === 'rush'
+      ? 'BOSS RUSH  •  ' + (G.boss && !G.boss.dead ? Math.ceil(G.boss.hp) + ' HP' : 'NEXT INTERVIEWER')
+      : STAGES[G.stage].boss === 'waves'
+        ? 'ASSIGNMENT ' + Math.min(6, G.wave) + '/6'
+        : 'STREAK ' + G.streak + 's  •  BOSS ' + (G.boss && !G.boss.dead ? Math.ceil(G.boss.hp) + ' HP' : '—');
+    ctx.fillText(C.formatTime(G.elapsedMs) + '  •  ' + detail, W / 2, 43);
 
+    if (G.combo > 1) {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#d9a441'; ctx.font = 'bold 13px ui-monospace, monospace';
+      ctx.fillText('x' + G.combo + ' STYLE', W / 2, 76);
+      ctx.fillStyle = 'rgba(217,164,65,.2)'; ctx.fillRect(W / 2 - 45, 82, 90, 4);
+      ctx.fillStyle = '#d9a441'; ctx.fillRect(W / 2 - 45, 82, 90 * C.clamp(G.comboTimer / 2.5, 0, 1), 4);
+    }
+
+    var padMode = inputMode === 'pad' && settings.gamepadPrompts;
     ctx.textAlign = 'right'; ctx.font = '11px ui-monospace, monospace';
-    ctx.fillStyle = '#9a91a8'; ctx.fillText('COFFEE x' + p.coffee + '   [1]', W - 16, 18);
-    ctx.fillStyle = '#d9a441'; ctx.fillText(WEAPONS.filter(function (w) { return w.id === p.weapon; })[0].name + '  [K]', W - 16, 41);
+    ctx.fillStyle = '#9a91a8';
+    ctx.fillText('COFFEE x' + p.coffee + '   ' + (padMode ? '[LT]' : '[1]'), W - 16, 18);
+    ctx.fillStyle = '#d9a441';
+    ctx.fillText(WEAPONS.filter(function (w) { return w.id === p.weapon; })[0].name + '  ' + (padMode ? '[X]' : '[K]'), W - 16, 41);
     if (p.relics.length) {
       ctx.fillStyle = '#6fd6d2'; ctx.font = '9px ui-monospace, monospace';
-      ctx.fillText(p.relics.join(' + ').toUpperCase(), W - 16, 54);
+      ctx.fillText(p.relics.map(function (r) { return RELIC_NAMES[r] || r; }).join(' + '), W - 16, 54);
+    }
+    if (padMode) {
+      ctx.fillStyle = '#6fd6d2'; ctx.font = '9px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('GAMEPAD: A JUMP  B WHIP  X SUB  Y CYCLE  START PAUSE', 16, 74);
     }
     ctx.textAlign = 'left';
   }
@@ -1059,9 +1415,13 @@
 
   /* --------------------------------------------------------------- overlays */
 
-  function hideOverlay() { overlay.hidden = true; overlay.innerHTML = ''; }
+  function hideOverlay() {
+    overlay.hidden = true; overlay.innerHTML = ''; overlayKind = '';
+    if (document.activeElement && overlay.contains(document.activeElement)) document.activeElement.blur();
+  }
   function showOverlay(kind) {
     overlay.hidden = false;
+    overlayKind = kind;
     if (kind === 'title') renderTitle();
     else if (kind === 'controls') renderControls();
     else if (kind === 'pause') renderPause();
@@ -1069,6 +1429,8 @@
     else if (kind === 'dead') renderDead();
     else if (kind === 'won') renderWon();
     else if (kind === 'leaderboard') renderLeaderboard(G ? G.board : 'streak');
+    var first = menuButtons()[0];
+    if (first) first.focus({ preventScroll: true });
   }
 
   function el(tag, text, cls) {
@@ -1100,6 +1462,8 @@
     var menu = el('div', null, 'menu');
     var hasSave = !!readSave();
     menu.appendChild(button(hasSave ? 'CONTINUE APPLICATION' : 'BEGIN APPLICATION', function () { startRun(hasSave); }, 'primary'));
+    menu.appendChild(button('BOSS RUSH', function () { startMode('rush'); }));
+    menu.appendChild(button('DAILY RUN — ' + C.utcDay(Date.now()), function () { startMode('daily'); }));
     menu.appendChild(button('CONTROLS', function () { showOverlay('controls'); }));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay('leaderboard'); }));
     menu.appendChild(button('SETTINGS', function () { showOverlay('settings'); }));
@@ -1122,9 +1486,21 @@
     WEAPONS.forEach(function (w) {
       box.appendChild(el('p', w.name + ' — ' + w.cost + ' clout. ' + w.hint));
     });
+    box.appendChild(el('h3', 'Gamepad (standard mapping)'));
+    var padGrid = el('div', null, 'keys');
+    var padRows = [
+      ['Left stick / D-pad', 'Move'], ['A / Cross', 'Jump · confirm'],
+      ['B / Circle', 'Whip · back'], ['X / Square', 'Sub-weapon'],
+      ['Y / Triangle', 'Cycle sub-weapon'], ['LB / RB', 'Previous / next weapon'],
+      ['LT / RT', 'Coffee'], ['Start', 'Pause · switch active pad'],
+      ['D-pad in menus', 'Move focus']
+    ];
+    padRows.forEach(function (r) { padGrid.appendChild(el('kbd', r[0])); padGrid.appendChild(el('span', r[1])); });
+    box.appendChild(padGrid);
+    box.appendChild(el('p', 'Connect a pad and press a button. Multiple pads are supported; Start on another pad makes it active. Rumble can be disabled in Settings.', 'status'));
     box.appendChild(el('h3', 'Relics'));
-    box.appendChild(el('p', 'SALARY TRANSPARENCY reveals boss health and the pay band. ATS WHISPERER doubles damage to keyword filters.'));
-    box.appendChild(button('BACK', function () { showOverlay('title'); }, 'ghost'));
+    box.appendChild(el('p', 'SALARY TRANSPARENCY reveals boss health and pay band. ATS WHISPERER doubles damage to filters. PORTFOLIO adds 30% kudos per kill. TIMEZONE DIFFERENCE slows enemy projectiles.'));
+    box.appendChild(button('BACK', function () { showOverlay(G && G.screen === 'paused' ? 'pause' : 'title'); }, 'ghost'));
   }
 
   function renderPause() {
@@ -1141,7 +1517,8 @@
   function renderSettings() {
     var box = panel('Settings');
     var items = [
-      ['muted', 'Mute sound'], ['reducedMotion', 'Reduced motion'], ['highContrast', 'High contrast']
+      ['muted', 'Mute sound'], ['reducedMotion', 'Reduced motion'], ['highContrast', 'High contrast'],
+      ['rumble', 'Controller rumble'], ['gamepadPrompts', 'Controller button prompts']
     ];
     items.forEach(function (item) {
       var b = button((settings[item[0]] ? 'ON — ' : 'OFF — ') + item[1], function () {
@@ -1199,8 +1576,14 @@
   }
 
   function renderWon() {
-    var box = panel(G.ending === 'freeze' ? 'Hiring Freeze' : G.ending === 'internal' ? 'Internal Candidate' : 'Offer Letter');
-    if (G.ending === 'freeze') {
+    var title = G.ending === 'freeze' ? 'Hiring Freeze'
+      : G.ending === 'internal' ? 'Internal Candidate'
+      : G.ending === 'rush' ? 'Panel Gauntlet Cleared'
+      : 'Offer Letter';
+    var box = panel(title);
+    if (G.ending === 'rush') {
+      box.appendChild(el('p', 'Seven interviewers, back to back. The only thing faster than your rise was the rejection email that followed.', 'flavor'));
+    } else if (G.ending === 'freeze') {
       box.appendChild(el('p', 'You survived six take-home assignments without a single coffee. Count Rejectionula falls.', 'flavor'));
       box.appendChild(el('p', 'Then the recruiter emails: "The role was put on a hiring freeze." The castle is still hiring, though.', 'danger'));
     } else if (G.ending === 'internal') {
@@ -1213,11 +1596,16 @@
     stats.appendChild(stat('Kudos', G.result.kudos));
     stats.appendChild(stat('Kills', G.result.computed.kills));
     stats.appendChild(stat('Bosses', G.result.computed.bosses));
+    stats.appendChild(stat('Best style', 'x' + G.result.computed.maxCombo));
     box.appendChild(stats);
     box.appendChild(submitBlock());
     var menu = el('div', null, 'menu');
-    menu.appendChild(button('NEW APPLICATION', function () { startRun(false); }, 'primary'));
-    menu.appendChild(button('LEADERBOARD', function () { showOverlay('leaderboard'); }));
+    menu.appendChild(button('NEW APPLICATION', function () {
+      if (G.mode === 'rush') startMode('rush');
+      else if (G.mode === 'daily') startMode('daily');
+      else startRun(false);
+    }, 'primary'));
+    menu.appendChild(button('LEADERBOARD', function () { showOverlay(G.result.run.board); }));
     box.appendChild(menu);
   }
 
@@ -1229,6 +1617,21 @@
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Display name for leaderboard');
     row.appendChild(input);
+    var select = el('select');
+    select.setAttribute('aria-label', 'Leaderboard to post to');
+    var allowed = G.mode === 'rush' ? ['rush'] : G.mode === 'daily' ? ['daily'] : ['streak', 'speed', 'combo'];
+    allowed.forEach(function (board) {
+      var option = el('option', C.BOARDS[board].label);
+      option.value = board;
+      if (board === G.result.run.board) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener('change', function () {
+      G.result.run.board = select.value;
+      G.result.computed = C.computeRun(G.result.run) || G.result.computed;
+      G.board = select.value;
+    });
+    row.appendChild(select);
     var btn = button('SUBMIT SCORE', function () {
       settings.name = C.sanitizeName(input.value); saveSettings();
       submitScore(btn);
@@ -1246,7 +1649,7 @@
       var parsed = JSON.parse(localStorage.getItem(C.STORAGE.board) || '{}');
       if (!parsed || parsed.schema !== C.SAVE_SCHEMA || !Array.isArray(parsed.entries)) return [];
       return parsed.entries.filter(function (e) {
-        return e && typeof e.name === 'string' && Number.isFinite(e.score) && (e.board === 'streak' || e.board === 'speed');
+        return e && typeof e.name === 'string' && Number.isFinite(e.score) && Boolean(C.BOARDS[e.board]);
       }).slice(0, 20);
     } catch (err) { return []; }
   }
@@ -1318,10 +1721,10 @@
 
   function renderLeaderboard(board) {
     G = G || { board: 'streak', localBoard: readBoard() };
-    G.board = board === 'speed' ? 'speed' : 'streak';
+    G.board = Boolean(C.BOARDS[board]) ? board : 'streak';
     var box = panel('Leaderboard');
     var tabs = el('div', null, 'tabs');
-    ['streak', 'speed'].forEach(function (b) {
+    Object.keys(C.BOARDS).forEach(function (b) {
       var t = button(C.BOARDS[b].label, function () { renderLeaderboard(b); }, G.board === b ? 'primary' : 'ghost');
       tabs.appendChild(t);
     });
@@ -1341,7 +1744,7 @@
       var tr = el('tr');
       tr.appendChild(el('td', String(i + 1), 'rank'));
       tr.appendChild(el('td', C.sanitizeName(e.name), 'name'));
-      tr.appendChild(el('td', G.board === 'speed' ? C.formatTime(e.score) : String(e.score), 'value'));
+      tr.appendChild(el('td', C.BOARDS[G.board].better === 'low' ? C.formatTime(e.score) : String(e.score), 'value'));
       tr.appendChild(el('td', e.source === 'server' ? 'VERIFIED' : 'LOCAL', 'status'));
       tbody.appendChild(tr);
     });
@@ -1366,7 +1769,7 @@
           var tr = el('tr');
           tr.appendChild(el('td', String(i + 1), 'rank'));
           tr.appendChild(el('td', C.sanitizeName(entry.name), 'name'));
-          tr.appendChild(el('td', board === 'speed' ? C.formatTime(entry.score) : String(entry.score), 'value'));
+          tr.appendChild(el('td', C.BOARDS[board].better === 'low' ? C.formatTime(entry.score) : String(entry.score), 'value'));
           tr.appendChild(el('td', 'VERIFIED', 'status'));
           tbody.appendChild(tr);
         });
@@ -1380,6 +1783,7 @@
   function frame(now) {
     /* Schedule first so one bad frame cannot permanently stop the loop. */
     requestAnimationFrame(frame);
+    pollPad(now);
     if (!lastFrame) lastFrame = now;
     var dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -1402,9 +1806,14 @@
   window.__jobvania = {
     get state() { return G; },
     start: function () { startRun(false); },
+    startMode: function (mode) { startMode(mode); },
     core: C,
     key: function (name, down) { if (down && !keys[name]) edges[name] = true; keys[name] = !!down; },
     step: function (seconds) { var n = Math.ceil(seconds * 120); for (var i = 0; i < n; i++) update(1 / 120); },
-    render: function () { render(); }
+    render: function () { render(); },
+    poll: function () { pollPad(performance.now()); },
+    togglePause: function () { togglePause(); },
+    get inputMode() { return inputMode; },
+    get padIndex() { return pad.index; }
   };
 })();

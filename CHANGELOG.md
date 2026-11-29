@@ -4,6 +4,39 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.0 - 2026-11-29
+
+### Added
+
+- Full gamepad support with the standard mapping: sticks/D-pad movement, jump,
+  whip, sub-weapon, cycling, coffee, pause and full menu navigation. Multiple
+  connected pads are supported; Start on another pad makes it active.
+- Rumble feedback for hits, kills, boss phases, checkpoints and menu actions,
+  plus on-screen controller prompts that replace keyboard hints when a pad is
+  active. Both can be toggled in Settings.
+- Three new sub-weapons: Reference Check (homing), Standup Meeting (screen-wide
+  stagger) and ATS Bypass (dash with invulnerability).
+- Two new relics: Portfolio (+30% kudos per kill) and Timezone Difference
+  (slows enemy projectiles).
+- Style combo system with a visible meter, decay timer and a combo leaderboard.
+- Mid-stage "RE-SUBMIT" checkpoints; death now resumes from the last checkpoint.
+- Boss Rush mode: seven bosses back-to-back with its own speed board and ending.
+- Daily Run mode: one deterministic UTC seed per day with its own board.
+
+### Changed
+
+- Save and settings schemas bumped to v2; v1 saves migrate forward.
+- Submission payloads now carry mode, seed and day; the canonical checksum and
+  server validation cover them. New board-specific checks enforce combo chains,
+  seven-boss rush runs and current-day seeds.
+- Leaderboard UI now exposes all five boards.
+- Verification expanded to 34 Node tests and 35 headless Chromium checks.
+
+### Security
+
+- Daily scores are rejected unless the submitted seed matches the server's UTC
+  seed for that day. Rush and combo boards require evidence of the claimed mode.
+
 ## v1.0.1 - 2026-11-29
 
 ### Fixed
@@ -46,4 +79,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.1.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.1.0
+[v1.0.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.0

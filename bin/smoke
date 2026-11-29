@@ -6,7 +6,9 @@ Checks:
   - the game boots without runtime errors and renders the title overlay
   - movement, jumping, whip timing and sub-weapon casting respond to input
   - stage progression, boss spawning and the shared scoring rules work
-  - corrupt versioned saves and hostile display names are rejected
+  - gamepad polling, menu navigation and rumble respond to a simulated pad
+  - boss rush, daily seed, extra weapons, checkpoints and combo decay work
+  - corrupt versioned saves, v1 migration and hostile display names are handled
   - the real page's CSP blocks an injected script
 
 Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
@@ -98,12 +100,15 @@ TEST = """<script>
     api.key('next', true); api.step(0.02); api.key('next', false);
     ok('weapon cycles', s.player.weapon === 'referral');
 
-    var run = { board: 'streak', durationMs: 35000,
+    var run = { board: 'streak', mode: 'classic', seed: 12345, day: '', durationMs: 35000,
       events: [{ t: 1000, type: 'kill' }, { t: 30000, type: 'kill' }], version: C.VERSION };
     var computed = C.computeRun(run);
     ok('shared scoring', computed && computed.kills === 2 && computed.score === 360);
     ok('checksum format', /^[0-9a-f]{16}$/.test(C.fnv1a(C.canonicalRun(run))));
+    ok('five leaderboards', Object.keys(C.BOARDS).length === 5);
     ok('corrupt save rejected', C.normalizeSave('{"schema":1,"stage":999') === null);
+    var migrated = C.normalizeSave({ schema: 1, stage: 3 });
+    ok('v1 save migrates', migrated && migrated.schema === C.SAVE_SCHEMA && migrated.stage === 3);
     var bidi = String.fromCharCode(0x202e);
     ok('name sanitised', C.sanitizeName('<img src=x>' + bidi + 'Ada') === 'img srcxAda');
 
@@ -121,6 +126,62 @@ TEST = """<script>
     api.render();
     var pixels = document.getElementById('game').getContext('2d').getImageData(0, 452, 1, 1).data;
     ok('canvas renders the stage', pixels[3] === 255 && pixels[0] + pixels[1] + pixels[2] > 30);
+
+    // Simulated standard-mapping gamepad with haptics.
+    var pad = { id: 'Test Pad', index: 0, axes: [0, 0], buttons: [] };
+    var rumbles = 0;
+    for (var bi = 0; bi < 17; bi++) pad.buttons.push({ pressed: false, value: 0 });
+    pad.vibrationActuator = { playEffect: function () { rumbles++; return Promise.resolve(); } };
+    var nativePads = navigator.getGamepads;
+    navigator.getGamepads = function () { return [pad]; };
+    api.start();
+    api.step(0.25);
+    api.poll();
+    ok('controller detected', api.padIndex === 0);
+    pad.buttons[0].pressed = true; pad.buttons[0].value = 1;
+    var beforeJump = api.state.player.vy;
+    api.poll();
+    ok('gamepad prompts enabled', api.inputMode === 'pad');
+    api.step(0.02);
+    ok('gamepad jump', api.state.player.vy < beforeJump);
+    api.poll();
+    pad.buttons[0].pressed = false; pad.buttons[0].value = 0;
+    api.poll();
+    api.togglePause();
+    ok('pause overlay', !document.getElementById('overlay').hidden);
+    var focused = document.activeElement;
+    pad.buttons[13].pressed = true; pad.buttons[13].value = 1;
+    api.poll();
+    ok('gamepad menu navigation', document.activeElement !== focused && document.activeElement.tagName === 'BUTTON');
+    pad.buttons[13].pressed = false; pad.buttons[13].value = 0;
+    api.poll();
+    pad.buttons[0].pressed = true; pad.buttons[0].value = 1;
+    api.poll();
+    ok('rumble on confirm', rumbles > 0);
+    pad.buttons[0].pressed = false; pad.buttons[0].value = 0;
+    api.poll();
+    navigator.getGamepads = nativePads;
+
+    api.startMode('rush');
+    ok('boss rush mode', api.state.mode === 'rush' && api.state.board === 'rush' && !!api.state.boss);
+    api.startMode('daily');
+    ok('daily seed', api.state.mode === 'daily' &&
+      api.state.seed === C.dailySeed(C.utcDay(Date.now())));
+
+    api.start();
+    var fresh = api.state;
+    fresh.player.clout = 9;
+    for (var wi = 0; wi < 5; wi++) { api.key('next', true); api.step(0.02); api.key('next', false); }
+    ok('six sub-weapons reachable', fresh.player.weapon === 'bypass');
+    api.key('sub', true); api.step(0.02); api.key('sub', false);
+    ok('bypass casts', fresh.player.clout < 9);
+    fresh.player.x = 800;
+    api.step(0.02);
+    ok('checkpoint saved', fresh.checkpointX === 700 && fresh.checkpointIndex === 1);
+    fresh.combo = 3; fresh.comboTimer = 0.1;
+    api.step(0.2);
+    ok('style combo decays', fresh.combo === 0);
+
     ok('no runtime errors', window.__jobErrors.length === 0);
   } catch (err) {
     checks.push({ name: 'exception: ' + err.message, pass: false });
