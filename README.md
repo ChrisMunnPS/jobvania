@@ -109,8 +109,9 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
 
 - **Style chains** — kills within 2.5 seconds stack a combo multiplier; taking
   a ghost hit breaks the chain. The best chain feeds the combo leaderboard.
-- **Mid-stage checkpoints** — "RE-SUBMIT" points save your progress. Death
-  resumes from the last one instead of restarting the whole circle.
+- **One save point per circle** — circles 1–4 each have a single mid-stage
+  "RE-SUBMIT" point; the throne has none. Death resumes from that point instead
+  of restarting the whole circle.
 - **Boss Rush** — all seven interviewers back-to-back in one arena, with its
   own speed board.
 - **Daily Run** — one deterministic UTC seed per day for everyone, with a
@@ -125,7 +126,13 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
   walks in and zeroes the boss bar.
 - **Panel Gauntlet Cleared** — the Boss Rush ending.
 - **Added to Talent Pool** — the death screen, complete with a slowly draining
-  will-to-live meter and a rotating list of polite rejections.
+  will-to-live meter and a 30-letter rotating rejection archive. Each letter
+  addresses you by the display name from Settings and cycles deterministically,
+  so repeat deaths give a different polite refusal: the classic "other
+  candidates will proceed", total silence on your application, internal
+  candidates, hiring freezes, 60,000-person layoffs, AI-first screening,
+  seven-years-experience entry-level roles, take-home assignments, vibes-based
+  salary bands and more. **CHECK STATUS** has its own rotating queue updates.
 
 ## Security and engineering practices
 
@@ -159,7 +166,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 35 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 39 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -174,9 +181,10 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 ## Versioning
 
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
-update. Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep
-a Changelog, and each release is tagged (`git tag -a v1.1.0 -m "Jobvania v1.1.0"`).
-The in-game footer shows the running version.
+update, `v1.2.0` for the rejection archive and checkpoint revision. Notable
+changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and
+each release is tagged (`git tag -a v1.2.0 -m "Jobvania v1.2.0"`). The in-game
+footer shows the running version.
 
 ## Development
 

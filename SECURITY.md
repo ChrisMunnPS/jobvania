@@ -7,6 +7,7 @@ document explains the trust model and how to report a problem.
 
 | Version | Supported |
 | --- | --- |
+| 1.2.x | Yes |
 | 1.1.x | Yes |
 | 1.0.x | Yes |
 

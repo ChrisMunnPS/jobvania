@@ -60,14 +60,50 @@
     dracula: 'COUNT REJECTIONULA'
   };
 
-  var DEATH_LINES = [
-    'We were impressed by your resume.',
-    'We went with someone internal.',
-    'We will keep you on file.',
-    'The role was put on hold.',
-    'We are moving in a different direction.',
-    'Thanks for your interest and your time.',
-    'We could not make an offer at this time.'
+  /* Satire aimed at the hiring machinery, never at individuals. Every letter
+   * is addressed to the player's configured display name. */
+  var REJECTION_LETTERS = [
+    'Dear {name},\n\nAt this time we have identified other candidates who will proceed for further consideration. Although you were not selected for this position, we encourage you to apply online again in the future should you identify another role of interest to you. In addition, please note that your resume will be added to our database for reference against future opportunities.\n\nSincerely,\nThe Automated Hiring System',
+    'To: {name}\nSubject: Your application\n\n(no response on job application)\n\nThis notification was generated because no human was available to write one.',
+    'Dear {name},\n\nThank you for your interest in the {stage} role. After careful consideration, we have decided to move forward with a candidate who applied before the job existed.\n\nWe wish you all the best in your future endeavours.',
+    'Dear {name},\n\nFollowing a company-wide restructuring in which 60,000 roles were eliminated, all hiring has been paused. The castle is still hiring, but only for unpaid internships with exposure.\n\nPlease do not reply.',
+    'Dear {name},\n\nOur new AI-first screening initiative reviewed your application and requested additional compute. Unfortunately, your resume was deprioritised by a model trained on resumes from 2011.\n\nWe appreciate your understanding.',
+    'Dear {name},\n\nWe were impressed by your resume. However, this entry-level position requires seven years of experience with a technology that was invented last Tuesday.\n\nWe encourage you to apply again once you have travelled back in time.',
+    'Dear {name},\n\nThe role was put on hold, then unfunded, then refunded, then quietly reposted 14 times. You were not selected in any of those timelines.\n\nThank you for your patience.',
+    'Dear {name},\n\nWe went with someone internal. They were in the interview room before the job description was written, and they have already been promoted twice.\n\nThanks for your interest and your time.',
+    'Dear {name},\n\nYour cover letter was excellent. Our ATS scored it 61% because you used a font it considers insufficiently legible.\n\nWe will keep your details on file for reference against future opportunities.',
+    'Dear {name},\n\nWe would love to circle back in Q4. Q4 has been renamed to Next Year. Next Year has been renamed to Ask Again Never.\n\nWe appreciate your enthusiasm.',
+    'Dear {name},\n\nThe hiring manager said we would be in touch by Friday. The hiring manager has left the company. Friday has also left the company.\n\nWe apologise for the delay.',
+    'Dear {name},\n\nWe are moving in a different direction. That direction has not been decided yet, but it is very strategic and involves a lot of synergy.\n\nWe wish you the best.',
+    'Dear {name},\n\nThe salary band for this role is $60k–$95k depending on vibes, zip code and how well you negotiate with yourself.\n\nUnfortunately, your numbers did not align with the vibes.',
+    'Dear {name},\n\nOur compensation budget was reallocated to a leadership offsite where we aligned on the need for more alignment.\n\nWe are unable to discuss specifics at this time.',
+    'Dear {name},\n Thank you for completing the six-hour unpaid take-home assignment. We have decided to move forward with a candidate who submitted a LinkedIn post about it.\n\nYour work has been added to our database.',
+    'Dear {name},\n\nYou were a strong culture fit, but not a strong spreadsheet fit. Our headcount model has flagged you as a rounding error.\n\nThis decision is final.',
+    'Dear {name},\n\nWe regret to inform you that the position was filled by an internal candidate who walked in during your final round and asked whether the role came with a corner office.\n\nIt did.',
+    'Dear {name},\n\nWe are currently experiencing higher than usual application volume. Your application is in a queue that was archived during the last reorganisation.\n\nPlease check back never.',
+    'Dear {name},\n\nAfter much deliberation, we have chosen to proceed with candidates who have not applied yet. This is not a reflection of your qualifications.\n\nWe thank you for your interest.',
+    'Dear {name},\n\nWe were unable to verify your five years of experience standing still and looking visionary. Our records show four years and eleven months.\n\nWe encourage you to reapply after another performance review.',
+    'Dear {name},\n\nThe interview panel enjoyed meeting you. Unfortunately, one panel member was not told why they were there, and they voted no.\n\nWe cannot overturn the vote.',
+    'Dear {name},\n\nYour application has been added to our talent pool. It is currently indexed behind 60,000 other candidates, a recruiter template and a caffeine addendum.\n\nWe will be in touch.',
+    'Dear {name},\n\nWe decided to hire internally, freeze the role, outsource the team, then bring the work back as a contract. You were not selected in any of those phases.\n\nThank you for your interest.',
+    'Dear {name},\n\nThis role was cancelled after leadership discovered that the budget had been spent on a rebrand to the exact same name.\n\nWe appreciate your time.',
+    'Dear {name},\n\nOur records indicate you applied for {stage}. We would like to inform you that {stage} no longer exists, has been renamed, and is now reporting to a chatbot.\n\nBest of luck.',
+    'Dear {name},\n\nWe loved your energy, your portfolio and your reference check. Unfortunately, the role requires someone who can work unpaid overtime while maintaining a growth mindset about it.\n\nWe hope you understand.',
+    'Dear {name},\n\nThank you for your application. We have decided to keep the position open indefinitely so we can continue reviewing candidates forever.\n\nNo further action is required on your part.',
+    'Dear {name},\n\nWe are writing regarding your application for {stage}. The good news: you made it to the shortlist. The bad news: the shortlist was for a different requisition that closed in 2019.\n\nWe apologise for the confusion.',
+    'Dear {name},\n\nYou were not selected for this position. However, your resume has been forwarded to every future hiring manager in the castle, who will ignore it with great interest.\n\nSincerely,\nThe Talent Pool',
+    'Dear {name},\n\nAfter careful consideration, we have decided to offer the role to a candidate who has not yet been rejected by our system. This is a policy decision, not a reflection on you.\n\nWe wish you success in your search.'
+  ];
+
+  var STATUS_UPDATES = [
+    'Still reviewing applications. We will be in touch.',
+    'Your application is in a queue that no longer exists.',
+    'We are experiencing higher than usual volume. Please check back never.',
+    'Your status has been updated to: pending, indefinitely.',
+    'The role is on hold. The hold is on hold.',
+    'A recruiter would like to schedule a quick sync to discuss the delay in scheduling the quick sync.',
+    'We could not find your application. Did you apply? Please apply again.',
+    'Your application has been moved to the talent pool. The pool has no bottom.'
   ];
 
   var settings = loadSettings();
@@ -197,7 +233,7 @@
       wave: 0, waveTimer: 0, coffeeUsed: false, secretPath: false,
       internal: null, internalTimer: 0, ending: null,
       message: null, messageTimer: 0, result: null, deathTimer: 0,
-      submitState: 'idle', board: 'streak', localBoard: readBoard(),
+      submitState: 'idle', board: 'streak', localBoard: readBoard(), statusIndex: 0,
       mode: save ? save.mode : pendingMode,
       day: save && save.day ? save.day : C.utcDay(Date.now()),
       checkpointX: save ? save.checkpointX : 72,
@@ -252,8 +288,11 @@
     for (var gx = 240; gx < stage.len - 420; gx += 420 + Math.floor(rng() * 280)) {
       spawnEnemy(stage.mix[Math.floor(rng() * stage.mix.length)], gx, GROUND - 44);
     }
+    /* Exactly one re-submission point per stage, for circles 1–4 only. */
     G.checkpoints = [];
-    for (var cx = 700; cx < stage.len - 1300; cx += 850) G.checkpoints.push(cx);
+    if (G.mode !== 'rush' && index < STAGES.length - 1) {
+      G.checkpoints.push(Math.floor(stage.len * 0.55));
+    }
     G.checkpointIndex = 0;
     if (G.checkpointX < 72 || G.checkpointX > G.worldWidth - 100) G.checkpointX = 72;
     G.player.x = G.checkpointX; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
@@ -1527,7 +1566,7 @@
       b.setAttribute('aria-pressed', String(!!settings[item[0]]));
       box.appendChild(b);
     });
-    box.appendChild(el('h3', 'Leaderboard name'));
+    box.appendChild(el('h3', 'Display name (leaderboard + rejection letters)'));
     var row = el('div', null, 'row');
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
@@ -1547,11 +1586,21 @@
     return s;
   }
 
+  function fillLetter(template) {
+    var name = C.sanitizeName(settings.name || 'ANON');
+    var stage = G && STAGES[G.stage] ? STAGES[G.stage].name.toLowerCase() : 'the position';
+    return String(template).replace(/\{name\}/g, name).replace(/\{stage\}/g, stage);
+  }
+
+  function currentRejection() {
+    var index = G ? Math.max(0, G.deaths - 1) : 0;
+    return fillLetter(REJECTION_LETTERS[index % REJECTION_LETTERS.length]);
+  }
+
   function renderDead() {
     var box = panel('Added to Talent Pool');
-    box.appendChild(el('p', G.result && G.result.ending === 'internal'
-      ? 'We went with someone internal. Thanks for your interest.'
-      : DEATH_LINES[Math.floor(Math.random() * DEATH_LINES.length)], 'danger'));
+    box.appendChild(el('p', 'Automated correspondence regarding your application', 'status'));
+    box.appendChild(el('div', currentRejection(), 'letter'));
     var bar = el('div', null, 'stat');
     bar.appendChild(el('small', 'Will to live'));
     var meter = el('div'); meter.style.cssText = 'height:8px;background:rgba(196,61,82,.18);margin-top:6px';
@@ -1568,7 +1617,8 @@
     menu.appendChild(button('CHECK STATUS', function () {
       overlay.innerHTML = '';
       var statusBox = panel('Application status');
-      statusBox.appendChild(el('p', 'Still reviewing applications. We will be in touch.', 'flavor'));
+      var index = G.statusIndex++ % STATUS_UPDATES.length;
+      statusBox.appendChild(el('p', fillLetter(STATUS_UPDATES[index]), 'flavor'));
       statusBox.appendChild(button('BACK', function () { showOverlay('dead'); }, 'ghost'));
     }, 'ghost'));
     box.appendChild(menu);
@@ -1807,6 +1857,9 @@
     get state() { return G; },
     start: function () { startRun(false); },
     startMode: function (mode) { startMode(mode); },
+    setName: function (name) { settings.name = C.sanitizeName(name); saveSettings(); },
+    die: function () { die(); },
+    restart: function () { restartFromCheckpoint(); },
     core: C,
     key: function (name, down) { if (down && !keys[name]) edges[name] = true; keys[name] = !!down; },
     step: function (seconds) { var n = Math.ceil(seconds * 120); for (var i = 0; i < n; i++) update(1 / 120); },

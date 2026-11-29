@@ -4,6 +4,26 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.2.0 - 2026-11-29
+
+### Added
+
+- A 30-letter rejection archive on the death screen. Each letter is addressed
+  to the player's Settings display name and cycles deterministically, covering
+  the classic "other candidates will proceed" template, no response at all,
+  internal candidates, hiring freezes, 60,000-person layoffs, AI-first
+  screening, seven-year entry-level requirements, unpaid take-homes,
+  vibes-based salary bands and more.
+- Eight rotating status updates behind **CHECK STATUS**, including queues that
+  no longer exist and requests to schedule a sync about scheduling a sync.
+
+### Changed
+
+- Circles 1–4 now have exactly one mid-stage RE-SUBMIT point each; the throne
+  has none. Multiple per-stage checkpoints were removed.
+- Verification expanded to 34 Node tests and 39 headless Chromium checks,
+  including name insertion and letter variation on repeated deaths.
+
 ## v1.1.0 - 2026-11-29
 
 ### Added
@@ -79,6 +99,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.2.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.2.0
 [v1.1.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.1.0
 [v1.0.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.0

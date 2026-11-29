@@ -175,13 +175,25 @@ TEST = """<script>
     ok('six sub-weapons reachable', fresh.player.weapon === 'bypass');
     api.key('sub', true); api.step(0.02); api.key('sub', false);
     ok('bypass casts', fresh.player.clout < 9);
-    fresh.player.x = 800;
+    ok('one checkpoint per stage', fresh.checkpoints.length === 1);
+    var cp = fresh.checkpoints[0];
+    fresh.player.x = cp + 20;
     api.step(0.02);
-    ok('checkpoint saved', fresh.checkpointX === 700 && fresh.checkpointIndex === 1);
+    ok('checkpoint saved', fresh.checkpointX === cp && fresh.checkpointIndex === 1);
     fresh.combo = 3; fresh.comboTimer = 0.1;
     api.step(0.2);
     ok('style combo decays', fresh.combo === 0);
 
+    api.setName('Ada Lovelace');
+    api.start();
+    api.die();
+    var letterA = document.getElementById('overlay').textContent;
+    ok('letter addresses the player', /Ada Lovelace/.test(letterA) && /application|position|role/i.test(letterA));
+    ok('letter has no raw placeholders', !/[{]name[}]|[{]stage[}]/.test(letterA));
+    api.restart();
+    api.die();
+    var letterB = document.getElementById('overlay').textContent;
+    ok('rejection letters vary', letterA !== letterB);
     ok('no runtime errors', window.__jobErrors.length === 0);
   } catch (err) {
     checks.push({ name: 'exception: ' + err.message, pass: false });
