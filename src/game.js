@@ -234,6 +234,7 @@
       internal: null, internalTimer: 0, ending: null,
       message: null, messageTimer: 0, result: null, deathTimer: 0,
       submitState: 'idle', board: 'streak', localBoard: readBoard(), statusIndex: 0,
+      leaderboardNote: '',
       mode: save ? save.mode : pendingMode,
       day: save && save.day ? save.day : C.utcDay(Date.now()),
       checkpointX: save ? save.checkpointX : 72,
@@ -405,8 +406,22 @@
     return map[k] || k;
   }
 
+  function inFormField(e) {
+    var target = e.target;
+    if (!target) return false;
+    return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' || target.isContentEditable === true;
+  }
+
   window.addEventListener('keydown', function (e) {
     var name = keyName(e);
+    /* Text fields and buttons keep their native keyboard behaviour: typing a
+     * name such as "Chris" must not trigger sub-weapons or menu shortcuts. */
+    if (inFormField(e)) {
+      if (name === 'pause' && e.target.blur) { e.target.blur(); e.preventDefault(); }
+      return;
+    }
+    if (e.target && e.target.tagName === 'BUTTON' && (name === 'enter' || name === 'jump')) return;
     if (['left', 'right', 'jump', 'attack', 'sub', 'coffee', 'pause', 'enter'].indexOf(name) !== -1) e.preventDefault();
     inputMode = 'keys';
     if (!keys[name]) edges[name] = true;
@@ -1572,6 +1587,9 @@
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Leaderboard display name');
     input.addEventListener('change', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    });
     row.appendChild(input);
     row.appendChild(button('SAVE', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); announce('Name saved: ' + settings.name); }));
     box.appendChild(row);
@@ -1666,6 +1684,9 @@
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Display name for leaderboard');
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    });
     row.appendChild(input);
     var select = el('select');
     select.setAttribute('aria-label', 'Leaderboard to post to');
@@ -1734,6 +1755,7 @@
   var API = 'http://localhost:8787';
 
   function postToServer(result, status) {
+    var owner = G;
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 4000);
     fetch(API + '/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1757,14 +1779,18 @@
       .then(function (payload) {
         if (status) status.textContent = 'Verified by server. Rank #' + (payload.rank || '?') + ' on ' + result.run.board + '.';
         G.submitState = 'verified';
-        showOverlay('leaderboard');
+        G.leaderboardNote = status ? status.textContent : 'Verified by server.';
+        if (G === owner && (G.screen === 'won' || G.screen === 'dead')) showOverlay('leaderboard');
       })
       .catch(function (err) {
         var rejected = String(err && err.message || '').indexOf('rejected:') === 0;
-        if (status) status.textContent = rejected
+        var note = rejected
           ? 'Server rejected the run: ' + err.message.slice(9) + '. Only the local board keeps it.'
           : 'Posted locally. Server unavailable — the run stays on this device.';
+        if (status) status.textContent = note;
+        G.leaderboardNote = note;
         G.submitState = 'local';
+        if (G === owner && (G.screen === 'won' || G.screen === 'dead')) showOverlay('leaderboard');
       })
       .finally(function () { clearTimeout(timer); });
   }
@@ -1780,6 +1806,7 @@
     });
     box.appendChild(tabs);
     box.appendChild(el('p', C.BOARDS[G.board].label + (C.BOARDS[G.board].better === 'low' ? ' — lowest wins' : ' — highest wins')));
+    if (G.leaderboardNote) box.appendChild(el('p', G.leaderboardNote, 'status'));
     var table = el('table');
     var thead = el('thead'); var hrow = el('tr');
     ['#', 'NAME', 'SCORE', 'SOURCE'].forEach(function (h) { hrow.appendChild(el('th', h)); });

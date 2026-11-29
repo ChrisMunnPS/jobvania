@@ -124,8 +124,12 @@ TEST = """<script>
     ok('boss spawns', !!s.boss);
 
     api.render();
-    var pixels = document.getElementById('game').getContext('2d').getImageData(0, 452, 1, 1).data;
-    ok('canvas renders the stage', pixels[3] === 255 && pixels[0] + pixels[1] + pixels[2] > 30);
+    var stageData = document.getElementById('game').getContext('2d').getImageData(0, 0, 960, 540).data;
+    var lit = 0;
+    for (var pi = 0; pi < stageData.length; pi += 4000) {
+      if (stageData[pi + 3] === 255 && stageData[pi] + stageData[pi + 1] + stageData[pi + 2] > 30) lit++;
+    }
+    ok('canvas renders the stage', lit > 50);
 
     // Simulated standard-mapping gamepad with haptics.
     var pad = { id: 'Test Pad', index: 0, axes: [0, 0], buttons: [] };
@@ -194,6 +198,31 @@ TEST = """<script>
     api.die();
     var letterB = document.getElementById('overlay').textContent;
     ok('rejection letters vary', letterA !== letterB);
+
+    var nameField = document.querySelector('#overlay input[type="text"]');
+    ok('name field present', !!nameField);
+    if (nameField) {
+      nameField.focus();
+      var typed = new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true });
+      nameField.dispatchEvent(typed);
+      ok('name field accepts letters', !typed.defaultPrevented);
+      var screenBefore = api.state.screen;
+      nameField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      ok('enter in name field is not hijacked', api.state.screen === screenBefore);
+    }
+    var submit = null;
+    var overlayButtons = document.querySelectorAll('#overlay button');
+    for (var bi2 = 0; bi2 < overlayButtons.length; bi2++) {
+      if (/SUBMIT SCORE/.test(overlayButtons[bi2].textContent)) submit = overlayButtons[bi2];
+    }
+    ok('submit button present', !!submit);
+    if (submit) {
+      submit.click();
+      var board = JSON.parse(localStorage.getItem(C.STORAGE.board) || '{}');
+      ok('score posts locally', Array.isArray(board.entries) && board.entries.some(function (e) {
+        return e.name === 'Ada Lovelace';
+      }));
+    }
     ok('no runtime errors', window.__jobErrors.length === 0);
   } catch (err) {
     checks.push({ name: 'exception: ' + err.message, pass: false });

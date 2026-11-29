@@ -4,6 +4,25 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.2.1 - 2026-11-29
+
+### Fixed
+
+- Keyboard shortcuts no longer hijack text fields. Typing a name such as
+  "Chris" no longer triggers the sub-weapon or movement shortcuts, and Enter
+  in a name field no longer restarts the run.
+- Enter/Space on a focused button now activates the button natively instead of
+  triggering game shortcuts.
+- Score submission now always gives visible feedback: the button changes to
+  POSTED LOCALLY and the leaderboard opens with a note explaining whether the
+  server verified, rejected, or was unavailable.
+- Name fields accept Enter to commit and blur, matching the Settings field.
+
+### Changed
+
+- Verification expanded to 44 headless Chromium checks, including typing in the
+  name field and clicking SUBMIT SCORE.
+
 ## v1.2.0 - 2026-11-29
 
 ### Added
@@ -99,6 +118,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.2.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.2.1
 [v1.2.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.2.0
 [v1.1.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.1.0
 [v1.0.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.1

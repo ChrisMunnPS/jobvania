@@ -166,7 +166,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 39 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 44 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -181,10 +181,11 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 ## Versioning
 
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
-update, `v1.2.0` for the rejection archive and checkpoint revision. Notable
-changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and
-each release is tagged (`git tag -a v1.2.0 -m "Jobvania v1.2.0"`). The in-game
-footer shows the running version.
+update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
+for the input and submission fixes. Notable changes are recorded in
+[CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each release is tagged
+(`git tag -a v1.2.1 -m "Jobvania v1.2.1"`). The in-game footer shows the
+running version.
 
 ## Development
 
