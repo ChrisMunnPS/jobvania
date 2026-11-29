@@ -29,7 +29,9 @@ as hostile:
 - Session tokens are HMAC-SHA256 signed, IP-bound, five-minute-lived and
   single-use. Comparison is constant-time.
 - Display names are normalised and stripped of markup, control characters and
-  bidi overrides on both client and server. Stored rows are re-sanitised.
+  bidi overrides on both client and server. Stored rows are re-sanitised, and
+  local settings are sanitised on every edit rather than only on an explicit
+  save.
 - Per-client rate limits and a 64 KiB body cap bound abuse. Response headers
   disable framing, sniffing, referrers and powerful browser features.
 

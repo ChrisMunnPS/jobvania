@@ -4,6 +4,24 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.3.1 - 2026-11-29
+
+### Fixed
+
+- Display names now save immediately in both Settings and the result screen,
+  with a visible `Saved as ...` confirmation. Editing the name after a run no
+  longer requires SUBMIT SCORE to persist it.
+- A result-screen name edit now updates the downloadable scorecard, so the
+  scorecard, rejection letters, local leaderboard and submitted score all use
+  the same name.
+- Score submission feedback still updates its own status line after adding the
+  name confirmation, preserving the v1.2.1 fix.
+
+### Changed
+
+- Verification expanded to 61 headless Chromium checks, covering persistence
+  and confirmation from both name fields plus visible submission feedback.
+
 ## v1.3.0 - 2026-11-29
 
 ### Added
@@ -148,6 +166,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.3.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.1
 [v1.3.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.0
 [v1.2.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.1
 [v1.2.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.0

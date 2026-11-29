@@ -153,6 +153,28 @@
   }
   saveSettings();
 
+  /* There are two display-name fields (Settings and the result screen). Both
+   * commit as the player types so the name is never lost by navigating away,
+   * and both keep the finished run's scorecard name in sync. */
+  function bindNameInput(input, status) {
+    function persist(rewrite, quiet) {
+      var clean = C.sanitizeName(input.value);
+      settings.name = clean;
+      if (G && G.result && G.result.run) G.result.run.name = clean;
+      saveSettings();
+      if (rewrite && input.value !== clean) input.value = clean;
+      if (status) status.textContent = 'Saved as ' + clean;
+      if (!quiet) announce('Name saved: ' + clean);
+      return clean;
+    }
+    input.addEventListener('input', function () { persist(false, true); });
+    input.addEventListener('change', function () { persist(true, false); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    });
+    return { commit: function () { return persist(true, false); } };
+  }
+
   function beep(freq, duration, type, volume) {
     if (settings.muted) return;
     try {
@@ -1841,13 +1863,12 @@
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Leaderboard display name');
-    input.addEventListener('change', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); });
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    });
+    var nameStatus = el('p', 'Saved as ' + settings.name, 'status');
+    var nameControl = bindNameInput(input, nameStatus);
     row.appendChild(input);
-    row.appendChild(button('SAVE', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); announce('Name saved: ' + settings.name); }));
+    row.appendChild(button('SAVE', function () { nameControl.commit(); }, 'ghost'));
     box.appendChild(row);
+    box.appendChild(nameStatus);
     box.appendChild(el('p', 'Names are filtered to plain characters. No markup, no control characters, no bidi tricks.', 'status'));
     box.appendChild(button('BACK', function () { showOverlay(G && G.screen !== 'title' ? 'pause' : 'title'); }, 'ghost'));
   }
@@ -1941,9 +1962,8 @@
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Display name for leaderboard');
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    });
+    var nameStatus = el('p', 'Saved as ' + settings.name, 'status');
+    var nameControl = bindNameInput(input, nameStatus);
     row.appendChild(input);
     var select = el('select');
     select.setAttribute('aria-label', 'Leaderboard to post to');
@@ -1961,14 +1981,15 @@
     });
     row.appendChild(select);
     var btn = button('SUBMIT SCORE', function () {
-      settings.name = C.sanitizeName(input.value); saveSettings();
+      nameControl.commit();
       submitScore(btn);
     }, 'primary');
     row.appendChild(btn);
     wrap.appendChild(row);
+    wrap.appendChild(nameStatus);
     var status = el('p', 'Scores are recomputed by the server from your run log. Local board always works offline.', 'status');
     wrap.appendChild(status);
-    wrap._status = status;
+    btn._status = status;
     return wrap;
   }
 
@@ -1995,7 +2016,7 @@
     if (!G || !G.result) return;
     var result = G.result;
     if (result.run.durationMs < 30000) {
-      var note = btn.parentNode.parentNode.querySelector('.status');
+      var note = btn && btn._status;
       if (note) note.textContent = 'Runs under 30 seconds cannot be posted.';
       return;
     }
@@ -2009,7 +2030,7 @@
     var localIndex = ranked.findIndex(function (e) { return e.id === entry.id; });
     G.localRank = localIndex === -1 ? 0 : localIndex + 1;
     if (btn) { btn.disabled = true; btn.textContent = 'POSTED LOCALLY'; }
-    var status = btn && btn.parentNode.parentNode.querySelector('.status');
+    var status = btn && btn._status;
     if (status) status.textContent = 'Posted locally. Verifying with server…';
     postToServer(result, status);
   }

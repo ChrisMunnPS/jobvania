@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-edL5kjEcCHQ3R+CwJc9HynAv3mgMfCF+Sh4ff1+tUAA='; style-src 'sha256-05C7i489fq7rd3N/qrj8Es2FZbFmNmVs9RF1VohSZdo='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hjOWwKu9SU9S3B3fgCvB3qVgMEkunb9vOSaQGuNUMHg='; style-src 'sha256-05C7i489fq7rd3N/qrj8Es2FZbFmNmVs9RF1VohSZdo='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Jobvania: Symphony of Rejection — a gothic platformer about the absurdity of the job hunt. No tracking, no audio files, no dependencies.">
@@ -215,7 +215,7 @@
   </div>
 
   <footer>
-    <span>v1.3.0 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>v1.3.1 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
     <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
   </footer>
 
@@ -236,7 +236,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.3.1';
   var SAVE_SCHEMA = 2;
   var EVENT_SCHEMA = 2;
 
@@ -682,6 +682,28 @@
     document.body.classList.toggle('high-contrast', settings.highContrast);
   }
   saveSettings();
+
+  /* There are two display-name fields (Settings and the result screen). Both
+   * commit as the player types so the name is never lost by navigating away,
+   * and both keep the finished run's scorecard name in sync. */
+  function bindNameInput(input, status) {
+    function persist(rewrite, quiet) {
+      var clean = C.sanitizeName(input.value);
+      settings.name = clean;
+      if (G && G.result && G.result.run) G.result.run.name = clean;
+      saveSettings();
+      if (rewrite && input.value !== clean) input.value = clean;
+      if (status) status.textContent = 'Saved as ' + clean;
+      if (!quiet) announce('Name saved: ' + clean);
+      return clean;
+    }
+    input.addEventListener('input', function () { persist(false, true); });
+    input.addEventListener('change', function () { persist(true, false); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    });
+    return { commit: function () { return persist(true, false); } };
+  }
 
   function beep(freq, duration, type, volume) {
     if (settings.muted) return;
@@ -2371,13 +2393,12 @@
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Leaderboard display name');
-    input.addEventListener('change', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); });
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    });
+    var nameStatus = el('p', 'Saved as ' + settings.name, 'status');
+    var nameControl = bindNameInput(input, nameStatus);
     row.appendChild(input);
-    row.appendChild(button('SAVE', function () { settings.name = C.sanitizeName(input.value); input.value = settings.name; saveSettings(); announce('Name saved: ' + settings.name); }));
+    row.appendChild(button('SAVE', function () { nameControl.commit(); }, 'ghost'));
     box.appendChild(row);
+    box.appendChild(nameStatus);
     box.appendChild(el('p', 'Names are filtered to plain characters. No markup, no control characters, no bidi tricks.', 'status'));
     box.appendChild(button('BACK', function () { showOverlay(G && G.screen !== 'title' ? 'pause' : 'title'); }, 'ghost'));
   }
@@ -2471,9 +2492,8 @@
     var input = el('input');
     input.type = 'text'; input.maxLength = 18; input.value = settings.name;
     input.setAttribute('aria-label', 'Display name for leaderboard');
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    });
+    var nameStatus = el('p', 'Saved as ' + settings.name, 'status');
+    var nameControl = bindNameInput(input, nameStatus);
     row.appendChild(input);
     var select = el('select');
     select.setAttribute('aria-label', 'Leaderboard to post to');
@@ -2491,14 +2511,15 @@
     });
     row.appendChild(select);
     var btn = button('SUBMIT SCORE', function () {
-      settings.name = C.sanitizeName(input.value); saveSettings();
+      nameControl.commit();
       submitScore(btn);
     }, 'primary');
     row.appendChild(btn);
     wrap.appendChild(row);
+    wrap.appendChild(nameStatus);
     var status = el('p', 'Scores are recomputed by the server from your run log. Local board always works offline.', 'status');
     wrap.appendChild(status);
-    wrap._status = status;
+    btn._status = status;
     return wrap;
   }
 
@@ -2525,7 +2546,7 @@
     if (!G || !G.result) return;
     var result = G.result;
     if (result.run.durationMs < 30000) {
-      var note = btn.parentNode.parentNode.querySelector('.status');
+      var note = btn && btn._status;
       if (note) note.textContent = 'Runs under 30 seconds cannot be posted.';
       return;
     }
@@ -2539,7 +2560,7 @@
     var localIndex = ranked.findIndex(function (e) { return e.id === entry.id; });
     G.localRank = localIndex === -1 ? 0 : localIndex + 1;
     if (btn) { btn.disabled = true; btn.textContent = 'POSTED LOCALLY'; }
-    var status = btn && btn.parentNode.parentNode.querySelector('.status');
+    var status = btn && btn._status;
     if (status) status.textContent = 'Posted locally. Verifying with server…';
     postToServer(result, status);
   }

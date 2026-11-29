@@ -150,6 +150,9 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
   candidates, hiring freezes, 60,000-person layoffs, AI-first screening,
   seven-years-experience entry-level roles, take-home assignments, vibes-based
   salary bands and more. **CHECK STATUS** has its own rotating queue updates.
+  Display-name edits save immediately in Settings and on either result screen,
+  with a visible `Saved as ...` confirmation; a result-screen edit also updates
+  the downloadable scorecard.
 
 ## Security and engineering practices
 
@@ -183,7 +186,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 55 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 61 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -200,10 +203,10 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
 for the input and submission fixes, `v1.3.0` for game feel, boss tells and
-sharing. Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md) using
-Keep a Changelog, and each release is tagged
-(`git tag -a v1.3.0 -m "Jobvania v1.3.0"`). The in-game footer shows the
-running version.
+sharing, `v1.3.1` for immediate display-name saving. Notable changes are
+recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each
+release is tagged (`git tag -a v1.3.1 -m "Jobvania v1.3.1"`). The in-game footer
+shows the running version.
 
 ## Development
 

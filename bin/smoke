@@ -10,6 +10,7 @@ Checks:
   - boss rush, daily seed, extra weapons, checkpoints and combo decay work
   - coyote time, jump buffering, hit-stop, knockback, boss tells and parries work
   - scorecards and daily challenge links render without dependencies
+  - display names persist from both fields with visible confirmation
   - corrupt versioned saves, v1 migration and hostile display names are handled
   - the real page's CSP blocks an injected script
 
@@ -80,6 +81,26 @@ TEST = """<script>
     var titlePixels = document.getElementById('game').getContext('2d').getImageData(480, 452, 1, 1).data;
     ok('title backdrop renders', titlePixels[3] === 255);
     ok('no boot errors', window.__jobErrors.length === 0);
+
+    // Settings-screen name edits persist immediately, not only on SAVE.
+    var titleButtons = document.querySelectorAll('#overlay button');
+    for (var si = 0; si < titleButtons.length; si++) {
+      if (/SETTINGS/.test(titleButtons[si].textContent)) { titleButtons[si].click(); break; }
+    }
+    var settingsInput = document.querySelector('#overlay input[type="text"]');
+    ok('settings name field present', !!settingsInput);
+    if (settingsInput) {
+      settingsInput.value = 'Ada Lovelace';
+      settingsInput.dispatchEvent(new Event('input', { bubbles: true }));
+      ok('settings name saves as you type',
+        JSON.parse(localStorage.getItem(C.STORAGE.settings) || '{}').name === 'Ada Lovelace');
+      ok('settings name confirms the save', /Saved as Ada Lovelace/.test(document.getElementById('overlay').textContent));
+      settingsInput.dispatchEvent(new Event('change', { bubbles: true }));
+      var backButtons = document.querySelectorAll('#overlay button');
+      for (var bi = 0; bi < backButtons.length; bi++) {
+        if (/BACK/.test(backButtons[bi].textContent)) { backButtons[bi].click(); break; }
+      }
+    }
 
     api.start();
     var s = api.state;
@@ -244,6 +265,15 @@ TEST = """<script>
       var screenBefore = api.state.screen;
       nameField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       ok('enter in name field is not hijacked', api.state.screen === screenBefore);
+
+      // A result-screen edit must persist immediately, even without submitting.
+      nameField.value = 'Grace Hopper';
+      nameField.dispatchEvent(new Event('input', { bubbles: true }));
+      var savedName = JSON.parse(localStorage.getItem(C.STORAGE.settings) || '{}').name;
+      ok('result name saves as you type', savedName === 'Grace Hopper' &&
+        api.state.result.run.name === 'Grace Hopper');
+      ok('result name confirms the save', /Saved as Grace Hopper/.test(document.getElementById('overlay').textContent));
+      nameField.dispatchEvent(new Event('change', { bubbles: true }));
     }
     var submit = null;
     var overlayButtons = document.querySelectorAll('#overlay button');
@@ -253,9 +283,11 @@ TEST = """<script>
     ok('submit button present', !!submit);
     if (submit) {
       submit.click();
+      ok('submit shows visible feedback', /POSTED LOCALLY/.test(submit.textContent) &&
+        /Posted locally/.test(document.getElementById('overlay').textContent));
       var board = JSON.parse(localStorage.getItem(C.STORAGE.board) || '{}');
       ok('score posts locally', Array.isArray(board.entries) && board.entries.some(function (e) {
-        return e.name === 'Ada Lovelace';
+        return e.name === 'Grace Hopper';
       }));
     }
     var card = api.scorecardUrl();
