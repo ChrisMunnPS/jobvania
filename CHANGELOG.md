@@ -118,8 +118,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
-[v1.2.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.2.1
-[v1.2.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.2.0
-[v1.1.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.1.0
-[v1.0.1]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.1
-[v1.0.0]: https://github.com/chrismunn/jobvania/releases/tag/v1.0.0
+[v1.2.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.1
+[v1.2.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.0
+[v1.1.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.1.0
+[v1.0.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.0.1
+[v1.0.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.0.0
