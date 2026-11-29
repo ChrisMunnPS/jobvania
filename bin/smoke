@@ -72,6 +72,9 @@ TEST = """<script>
     ok('api exposed', !!api);
     var C = api.core;
     ok('title overlay rendered', /BEGIN APPLICATION/.test(document.getElementById('overlay').textContent));
+    api.render();
+    var titlePixels = document.getElementById('game').getContext('2d').getImageData(480, 452, 1, 1).data;
+    ok('title backdrop renders', titlePixels[3] === 255);
     ok('no boot errors', window.__jobErrors.length === 0);
 
     api.start();

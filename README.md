@@ -120,7 +120,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 30 Node tests (unit plus
-  live HTTP integration), 20 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 21 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -156,3 +156,4 @@ python3 bin/smoke          # needs Chromium (CHROMIUM=/path/to/browser)
 
 MIT — see [LICENSE](LICENSE). Built as a portfolio piece during a job hunt;
 satire aimed upward, never sideways.
+eeing

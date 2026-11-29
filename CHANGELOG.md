@@ -4,6 +4,19 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.0.1 - 2026-11-29
+
+### Fixed
+
+- Title screen backdrop no longer reads run state before a run exists; the
+  canvas now renders on load instead of leaving a blank frame.
+- The animation loop schedules its next frame before drawing, so a single bad
+  frame cannot stop rendering permanently.
+
+### Changed
+
+- Smoke suite now renders the title backdrop and checks for boot errors.
+
 ## v1.0.0 - 2026-11-29
 
 ### Added

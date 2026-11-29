@@ -820,11 +820,14 @@
   }
 
   function drawBackground(pal) {
+    /* Also used by the title backdrop, when no run exists yet. */
+    var cam = G ? G.cameraX : 0;
+    var clock = G ? G.time : (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
     var grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, pal.sky[0]); grad.addColorStop(1, pal.sky[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    var moonX = 760 - G.cameraX * 0.06;
+    var moonX = 760 - cam * 0.06;
     ctx.fillStyle = pal.glow; ctx.globalAlpha = 0.16;
     ctx.beginPath(); ctx.arc(moonX, 90, 62, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.35;
@@ -832,7 +835,7 @@
     ctx.globalAlpha = 1;
 
     ctx.fillStyle = pal.far;
-    var off = (G.cameraX * 0.18) % 240;
+    var off = (cam * 0.18) % 240;
     for (var i = -1; i < 6; i++) {
       var x = i * 240 - off;
       ctx.fillRect(x + 20, 190, 110, 262);
@@ -841,7 +844,7 @@
     }
     ctx.strokeStyle = pal.edge; ctx.globalAlpha = 0.18; ctx.lineWidth = 2;
     for (var c = 0; c < 7; c++) {
-      var cx = c * 150 - (G.cameraX * 0.5) % 150;
+      var cx = c * 150 - (cam * 0.5) % 150;
       ctx.beginPath(); ctx.moveTo(cx, GROUND); ctx.lineTo(cx, GROUND - 170); ctx.lineTo(cx + 46, GROUND - 210); ctx.lineTo(cx + 92, GROUND - 170); ctx.lineTo(cx + 92, GROUND); ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -849,8 +852,8 @@
     if (!settings.reducedMotion) {
       ctx.strokeStyle = pal.glow; ctx.globalAlpha = 0.1;
       for (var r = 0; r < 26; r++) {
-        var rx = (r * 79 + G.time * 90) % (W + 40) - 20;
-        var ry = (r * 131 + G.time * 320) % H;
+        var rx = (r * 79 + clock * 90) % (W + 40) - 20;
+        var ry = (r * 131 + clock * 320) % H;
         ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 18); ctx.stroke();
       }
       ctx.globalAlpha = 1;
@@ -1375,6 +1378,8 @@
   /* ------------------------------------------------------------------- loop */
 
   function frame(now) {
+    /* Schedule first so one bad frame cannot permanently stop the loop. */
+    requestAnimationFrame(frame);
     if (!lastFrame) lastFrame = now;
     var dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -1388,7 +1393,6 @@
       if (G.deathFill) G.deathFill.style.width = Math.max(0, 100 - G.deathTimer * 3.2) + '%';
     }
     render();
-    requestAnimationFrame(frame);
   }
 
   renderTitle();
