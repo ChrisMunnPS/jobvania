@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hjOWwKu9SU9S3B3fgCvB3qVgMEkunb9vOSaQGuNUMHg='; style-src 'sha256-05C7i489fq7rd3N/qrj8Es2FZbFmNmVs9RF1VohSZdo='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-74qyI/fhVt33t8JjiGvsCidu/wh5Z0Yu6r9KajH+xMM='; style-src 'sha256-yNhU6DxBGBwW1753sv7T9OVgXF27Pgfuf431XTc0Hu8='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Jobvania: Symphony of Rejection — a gothic platformer about the absurdity of the job hunt. No tracking, no audio files, no dependencies.">
@@ -84,6 +84,9 @@
     background: var(--panel);
     padding: 20px 24px;
     box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  }
+  @media (min-width: 900px) {
+    .panel { width: min(760px, 100%); padding: 24px 28px; }
   }
   .panel h2 {
     font-family: Georgia, "Times New Roman", serif;
@@ -215,7 +218,7 @@
   </div>
 
   <footer>
-    <span>v1.3.1 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>v1.3.2 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
     <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
   </footer>
 
@@ -236,7 +239,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
   var SAVE_SCHEMA = 2;
   var EVENT_SCHEMA = 2;
 
@@ -802,6 +805,7 @@
       message: null, messageTimer: 0, result: null, deathTimer: 0,
       submitState: 'idle', board: 'streak', localBoard: readBoard(), statusIndex: 0,
       leaderboardNote: '', hitStop: 0, localRank: 0, serverRank: 0,
+      rejectionIndex: -1,
       mode: save ? save.mode : pendingMode,
       day: save && save.day ? save.day : C.utcDay(Date.now()),
       checkpointX: save ? save.checkpointX : 72,
@@ -1733,6 +1737,7 @@
   function die() {
     if (G.screen === 'dead') return;
     logEvent('death'); G.deaths++; G.result = buildResult(false);
+    pickRejection();
     G.screen = 'dead'; G.deathTimer = 0;
     beep(80, 0.7, 'sawtooth', 0.06);
     rumble(1, 260);
@@ -2172,45 +2177,69 @@
     } else fallback();
   }
 
-  function wrapCardText(g, text, x, y, maxWidth, lineHeight) {
+  function scorecardSize(width, height) {
+    /* The card is a logical 480x620 design, but a bigger screen gets a bigger
+     * PNG. Text never relies on the browser window to stay inside the card. */
+    var short = Math.min(width || window.innerWidth || 480, height || window.innerHeight || 620);
+    var scale = short >= 900 ? 1.5 : short >= 680 ? 1.25 : short >= 520 ? 1.1 : 1;
+    return { w: Math.round(480 * scale), h: Math.round(620 * scale), scale: scale };
+  }
+
+  function scorecardData(result) {
+    /* Pick once per result so repeated downloads show the same gag. */
+    if (typeof result.gagIndex !== 'number') {
+      result.gagIndex = Math.floor(Math.random() * SCORECARD_LINES.length);
+    }
+    return {
+      board: C.BOARDS[result.run.board].label.toUpperCase(),
+      gag: SCORECARD_LINES[result.gagIndex]
+    };
+  }
+
+  function wrapCardLines(g, text, maxWidth) {
     var words = String(text).split(/\s+/);
-    var line = '';
+    var lines = [], line = '';
     for (var i = 0; i < words.length; i++) {
       var candidate = line ? line + ' ' + words[i] : words[i];
       if (g.measureText(candidate).width > maxWidth && line) {
-        g.fillText(line, x, y); y += lineHeight; line = words[i];
+        lines.push(line); line = words[i];
       } else line = candidate;
     }
-    if (line) g.fillText(line, x, y);
+    if (line) lines.push(line);
+    return lines;
   }
 
   function makeScorecard(result) {
+    var W = 480, H = 620, cx = W / 2;
+    var size = scorecardSize();
     var card = document.createElement('canvas');
-    card.width = 480; card.height = 620;
+    card.width = size.w; card.height = size.h;
     var g = card.getContext('2d');
     if (!g) return card;
-    var grad = g.createLinearGradient(0, 0, 0, 620);
+    g.scale(size.scale, size.scale);
+    var grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#100c18'); grad.addColorStop(1, '#24101c');
-    g.fillStyle = grad; g.fillRect(0, 0, 480, 620);
-    g.strokeStyle = 'rgba(217,164,65,.65)'; g.lineWidth = 2; g.strokeRect(18, 18, 444, 584);
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(217,164,65,.65)'; g.lineWidth = 2; g.strokeRect(18, 18, W - 36, H - 36);
     g.textAlign = 'center';
-    g.fillStyle = '#efe9d9'; g.font = '38px Georgia, serif'; g.fillText('JOBVANIA', 240, 78);
+    g.fillStyle = '#efe9d9'; g.font = '38px Georgia, serif'; g.fillText('JOBVANIA', cx, 78);
     g.fillStyle = '#d9a441'; g.font = '11px ui-monospace, monospace';
-    g.fillText('SYMPHONY OF REJECTION', 240, 102);
-    g.fillStyle = 'rgba(217,164,65,.4)'; g.fillRect(60, 120, 360, 1);
+    g.fillText('SYMPHONY OF REJECTION', cx, 102);
+    g.fillStyle = 'rgba(217,164,65,.4)'; g.fillRect(60, 120, W - 120, 1);
 
     g.fillStyle = '#efe9d9'; g.font = 'bold 20px Georgia, serif';
-    g.fillText(C.sanitizeName(result.run.name || settings.name), 240, 158);
+    g.fillText(C.sanitizeName(result.run.name || settings.name), cx, 158);
     var ending = result.ending;
     var outcome = !result.won ? 'APPLICATION REJECTED'
       : ending === 'freeze' || ending === 'internal' ? 'ROLE NO LONGER AVAILABLE'
         : ending === 'rush' ? 'PANEL GAUNTLET CLEARED' : 'OFFER LETTER (UNPAID)';
     g.fillStyle = result.won ? '#6fd6d2' : '#c43d52';
-    g.font = '14px ui-monospace, monospace'; g.fillText(outcome, 240, 188);
+    g.font = '14px ui-monospace, monospace'; g.fillText(outcome, cx, 188);
 
     var rank = G.serverRank || G.localRank || 0;
+    var data = scorecardData(result);
     var rows = [
-      ['BOARD', C.BOARDS[result.run.board].label.slice(0, 27).toUpperCase()],
+      ['BOARD', data.board],
       ['RESULT', C.formatTime(result.timeMs) + '   ' + result.computed.score + ' PTS'],
       ['KILLS / BOSSES', result.computed.kills + ' / ' + result.computed.bosses],
       ['BEST STYLE', 'x' + result.computed.maxCombo],
@@ -2218,22 +2247,36 @@
       ['MODE', result.run.mode + (result.run.mode === 'daily' ? '   ' + result.run.day : '')],
       ['SEED', String(result.run.seed)]
     ];
-    g.font = '11px ui-monospace, monospace';
     rows.forEach(function (row, i) {
       var y = 228 + i * 34;
+      g.font = '11px ui-monospace, monospace';
       g.textAlign = 'left'; g.fillStyle = '#9a91a8'; g.fillText(row[0], 56, y);
-      g.textAlign = 'right'; g.fillStyle = '#e8e2d4'; g.fillText(row[1], 424, y);
+      g.textAlign = 'right'; g.fillStyle = '#e8e2d4';
+      g.fillText(fitCardValue(g, row[1], W - 112), W - 56, y);
     });
 
-    g.fillStyle = 'rgba(196,61,82,.12)'; g.fillRect(38, 484, 404, 76);
-    g.strokeStyle = 'rgba(196,61,82,.5)'; g.lineWidth = 1; g.strokeRect(38, 484, 404, 76);
-    var gag = SCORECARD_LINES[result.run.seed % SCORECARD_LINES.length];
+    var boxX = 38, boxY = 480, boxW = W - 76, boxH = 92;
+    g.fillStyle = 'rgba(196,61,82,.12)'; g.fillRect(boxX, boxY, boxW, boxH);
+    g.strokeStyle = 'rgba(196,61,82,.5)'; g.lineWidth = 1; g.strokeRect(boxX, boxY, boxW, boxH);
     g.textAlign = 'center'; g.fillStyle = '#e8e2d4';
     g.font = 'italic 13px Georgia, serif';
-    wrapCardText(g, gag, 240, 510, 370, 18);
+    var gagLines = wrapCardLines(g, data.gag, boxW - 36);
+    var lineHeight = 18;
+    var firstY = boxY + boxH / 2 - (gagLines.length - 1) * lineHeight / 2 + 4;
+    gagLines.forEach(function (line, i) { g.fillText(line, cx, firstY + i * lineHeight); });
     g.fillStyle = '#9a91a8'; g.font = '9px ui-monospace, monospace';
-    g.fillText('NO TRACKING  •  STRICT CSP  •  v' + C.VERSION, 240, 588);
+    g.fillText('NO TRACKING  •  STRICT CSP  •  v' + C.VERSION, cx, H - 32);
     return card;
+  }
+
+  function fitCardValue(g, text, maxWidth) {
+    var size = 11, value = String(text);
+    g.font = size + 'px ui-monospace, monospace';
+    while (g.measureText(value).width > maxWidth && size > 9) {
+      size -= 0.5; g.font = size + 'px ui-monospace, monospace';
+    }
+    while (value.length > 1 && g.measureText(value + '…').width > maxWidth) value = value.slice(0, -1);
+    return g.measureText(value).width > maxWidth ? value : (value.length < String(text).length ? value + '…' : value);
   }
 
   function downloadScorecard(result) {
@@ -2416,8 +2459,20 @@
     return String(template).replace(/\{name\}/g, name).replace(/\{stage\}/g, stage);
   }
 
+  function pickRejection() {
+    if (!G) return 0;
+    var count = REJECTION_LETTERS.length;
+    var index = Math.floor(Math.random() * count);
+    /* Random, but never the same polite refusal twice in a row. */
+    if (index === G.rejectionIndex && count > 1) {
+      index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+    G.rejectionIndex = index;
+    return index;
+  }
+
   function currentRejection() {
-    var index = G ? Math.max(0, G.deaths - 1) : 0;
+    var index = G && G.rejectionIndex >= 0 ? G.rejectionIndex : 0;
     return fillLetter(REJECTION_LETTERS[index % REJECTION_LETTERS.length]);
   }
 
@@ -2711,6 +2766,8 @@
     loadChallenge: function () { return loadChallenge(); },
     challengeLink: function (day) { return challengeLink(day || C.utcDay(Date.now())); },
     scorecardUrl: function () { return G && G.result ? makeScorecard(G.result).toDataURL('image/png') : ''; },
+    scorecardSize: function (w, h) { return scorecardSize(w, h); },
+    scorecardInfo: function () { return G && G.result ? scorecardData(G.result) : null; },
     spawnEnemy: function (type, x, y) { if (G) spawnEnemy(type, x, y); },
     get inputMode() { return inputMode; },
     get padIndex() { return pad.index; }

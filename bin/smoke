@@ -11,6 +11,7 @@ Checks:
   - coyote time, jump buffering, hit-stop, knockback, boss tells and parries work
   - scorecards and daily challenge links render without dependencies
   - display names persist from both fields with visible confirmation
+  - scorecards scale to the viewport and rejections randomise without repeats
   - corrupt versioned saves, v1 migration and hostile display names are handled
   - the real page's CSP blocks an injected script
 
@@ -248,12 +249,15 @@ TEST = """<script>
     api.start();
     api.die();
     var letterA = document.getElementById('overlay').textContent;
+    var rejectionA = api.state.rejectionIndex;
     ok('letter addresses the player', /Ada Lovelace/.test(letterA) && /application|position|role/i.test(letterA));
     ok('letter has no raw placeholders', !/[{]name[}]|[{]stage[}]/.test(letterA));
     api.restart();
     api.die();
     var letterB = document.getElementById('overlay').textContent;
     ok('rejection letters vary', letterA !== letterB);
+    ok('rejection is random and does not repeat immediately', rejectionA >= 0 &&
+      rejectionA < 30 && api.state.rejectionIndex !== rejectionA);
 
     var nameField = document.querySelector('#overlay input[type="text"]');
     ok('name field present', !!nameField);
@@ -292,6 +296,12 @@ TEST = """<script>
     }
     var card = api.scorecardUrl();
     ok('scorecard renders', /^data:image[/]png;base64,/.test(card) && card.length > 2000);
+    ok('scorecard scales with the viewport',
+      api.scorecardSize(390, 844).w === 480 && api.scorecardSize(1200, 900).w === 720 &&
+      api.scorecardSize(1200, 900).h === 930);
+    var cardInfo = api.scorecardInfo();
+    ok('scorecard keeps the full board label', !!cardInfo && /WITHOUT GHOSTING/.test(cardInfo.board));
+    ok('scorecard gag is stable per result', !!cardInfo && cardInfo.gag === api.scorecardInfo().gag);
     var saveCard = null;
     overlayButtons = document.querySelectorAll('#overlay button');
     for (var bi3 = 0; bi3 < overlayButtons.length; bi3++) {

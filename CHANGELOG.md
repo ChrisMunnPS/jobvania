@@ -4,6 +4,29 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.3.2 - 2026-11-29
+
+### Fixed
+
+- Scorecards no longer truncate the leaderboard name (for example
+  `LONGEST STREAK WITHOUT GHOSTING`) and wrap the rejection gag inside a padded
+  panel instead of letting it run to the card edge.
+- Scorecard PNG resolution now scales with the viewport: 480×620 on small
+  screens, up to 720×930 on large ones. Text remains inside the card at every
+  size, and the result overlay widens on large screens so controls have room
+  to breathe.
+- The rejection archive is now randomised per death instead of walking the
+  letters in order. Consecutive deaths never receive the same letter, and the
+  chosen letter stays stable if the death screen is re-rendered.
+
+### Changed
+
+- Scorecard rejection gags are picked once per result, so repeated downloads
+  show the same line.
+- Verification expanded to 65 headless Chromium checks, covering responsive
+  card sizing, full board labels, stable gags and non-repeating random
+  rejections.
+
 ## v1.3.1 - 2026-11-29
 
 ### Fixed
@@ -166,6 +189,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.3.2]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.2
 [v1.3.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.1
 [v1.3.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.0
 [v1.2.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.2.1

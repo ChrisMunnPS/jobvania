@@ -130,9 +130,12 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
 - **Daily Run** — one deterministic UTC seed per day for everyone, with a
   dedicated board. The server rejects scores for the wrong day's seed.
 - **Shareable results** — every result screen can download a canvas scorecard
-  (name, outcome, stats, rank, mode, seed and a rejection gag) as a PNG. Daily
-  runs also produce a `#challenge=daily-YYYY-MM-DD` link: opening it starts the
-  same seeded run for a friend. Both are fully offline and dependency-free.
+  (name, outcome, stats, rank, mode, seed and a random rejection gag) as a PNG.
+  The card uses the full board label, wraps its rejection line inside a padded
+  panel and scales its PNG resolution to the viewport, so text is not clipped
+  on larger screens. Daily runs also produce a `#challenge=daily-YYYY-MM-DD`
+  link: opening it starts the same seeded run for a friend. Both are fully
+  offline and dependency-free.
 
 ### Endings
 
@@ -144,8 +147,8 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
 - **Panel Gauntlet Cleared** — the Boss Rush ending.
 - **Added to Talent Pool** — the death screen, complete with a slowly draining
   will-to-live meter and a 30-letter rotating rejection archive. Each letter
-  addresses you by the display name from Settings and cycles deterministically,
-  so repeat deaths give a different polite refusal: the classic "other
+  addresses you by the display name from Settings and picks a random letter for
+  each death (never the same one twice in a row): the classic "other
   candidates will proceed", total silence on your application, internal
   candidates, hiring freezes, 60,000-person layoffs, AI-first screening,
   seven-years-experience entry-level roles, take-home assignments, vibes-based
@@ -186,7 +189,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 61 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 65 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -203,10 +206,11 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
 for the input and submission fixes, `v1.3.0` for game feel, boss tells and
-sharing, `v1.3.1` for immediate display-name saving. Notable changes are
-recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each
-release is tagged (`git tag -a v1.3.1 -m "Jobvania v1.3.1"`). The in-game footer
-shows the running version.
+sharing, `v1.3.1` for immediate display-name saving, `v1.3.2` for scorecard
+layout and random rejection letters. Notable changes are recorded in
+[CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each release is tagged
+(`git tag -a v1.3.2 -m "Jobvania v1.3.2"`). The in-game footer shows the
+running version.
 
 ## Development
 
