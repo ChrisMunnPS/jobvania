@@ -1,0 +1,18 @@
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs and local tooling
+*.log
+node_modules/
+.idea/
+
+# Leaderboard runtime data
+.data/
+
+# Python helper scripts
+__pycache__/
+*.pyc

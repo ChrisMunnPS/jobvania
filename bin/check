@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+tmp="$(mktemp "${TMPDIR:-/tmp}/jobvania-inline.XXXXXX.js")"
+trap 'rm -f "$tmp"' EXIT
+
+python3 - "$tmp" <<'PY'
+import pathlib
+import re
+import sys
+
+source = pathlib.Path("index.html").read_text()
+match = re.search(r"<script>(.*?)</script>", source, re.S)
+if not match:
+    raise SystemExit("could not find the inline game script")
+pathlib.Path(sys.argv[1]).write_text(match.group(1))
+PY
+
+python3 bin/build --check
+node --check "$tmp"
+node --test tests/*.test.js
+python3 bin/smoke
+git diff --check
+
+echo "check: all checks passed"

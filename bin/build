@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Generate the self-contained index.html from src/page.html, lib/core.js and src/game.js.
+
+The committed index.html is ready to open directly; this script is a maintainer
+tool. It also refreshes the hash-based Content-Security-Policy so the page needs
+neither 'unsafe-inline' nor a build step at play time.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = ROOT / "index.html"
+
+
+def sha256_b64(data: bytes) -> bytes:
+    return base64.b64encode(hashlib.sha256(data).digest())
+
+
+def render() -> bytes:
+    template = (ROOT / "src/page.html").read_bytes()
+    core = (ROOT / "lib/core.js").read_bytes().rstrip(b"\n")
+    game = (ROOT / "src/game.js").read_bytes().rstrip(b"\n")
+    inline = b"/* === lib/core.js === */\n" + core + b"\n\n/* === src/game.js === */\n" + game
+
+    if template.count(b"/*__INLINE__*/") != 1:
+        raise SystemExit("build: expected one /*__INLINE__*/ marker in src/page.html")
+    page = template.replace(b"/*__INLINE__*/", inline)
+
+    style = re.findall(rb"<style(?:\s[^>]*)?>(.*?)</style>", page, re.S)
+    script = re.findall(rb"<script(?:\s[^>]*)?>(.*?)</script>", page, re.S)
+    if len(style) != 1 or len(script) != 1:
+        raise SystemExit("build: expected exactly one <style> and one <script> block")
+
+    csp = (
+        "default-src 'none'; "
+        "script-src 'sha256-{script}'; "
+        "style-src 'sha256-{style}'; "
+        "img-src 'none'; media-src 'none'; "
+        "connect-src http://localhost:8787 http://127.0.0.1:8787; "
+        "object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    ).format(script=sha256_b64(script[0]).decode(), style=sha256_b64(style[0]).decode())
+
+    if page.count(b"__CSP__") != 1:
+        raise SystemExit("build: expected one __CSP__ marker in src/page.html")
+    return page.replace(b"__CSP__", csp.encode())
+
+
+def main() -> None:
+    output = render()
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        current = PAGE.read_bytes() if PAGE.exists() else b""
+        if current != output:
+            raise SystemExit("build: index.html is stale; run bin/build")
+        print("build: index.html is current")
+        return
+    if len(sys.argv) > 1:
+        raise SystemExit("usage: bin/build [--check]")
+    PAGE.write_bytes(output)
+    print(f"build: wrote {PAGE.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

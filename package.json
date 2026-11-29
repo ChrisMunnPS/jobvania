@@ -1,0 +1,17 @@
+{
+  "name": "jobvania-symphony-of-rejection",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A gothic platformer about the job hunt, with a verified leaderboard service",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 bin/build",
+    "test": "node --test tests/*.test.js",
+    "smoke": "python3 bin/smoke",
+    "check": "bin/check",
+    "serve": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

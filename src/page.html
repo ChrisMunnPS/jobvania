@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Jobvania: Symphony of Rejection — a gothic platformer about the absurdity of the job hunt. No tracking, no audio files, no dependencies.">
+<meta name="referrer" content="no-referrer">
+<title>Jobvania — Symphony of Rejection</title>
+<style>
+  :root {
+    --bg: #07060b;
+    --panel: rgba(15, 12, 22, .94);
+    --ink: #e8e2d4;
+    --muted: #9a91a8;
+    --bone: #efe9d9;
+    --blood: #c43d52;
+    --gold: #d9a441;
+    --cyan: #6fd6d2;
+    --violet: #9b6bd6;
+    --line: rgba(217, 164, 65, .28);
+    --radius: 3px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 50% -10%, rgba(155,107,214,.13), transparent 55%),
+      radial-gradient(circle at 50% 110%, rgba(196,61,82,.10), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 12px 24px;
+  }
+  body.high-contrast { --muted: #d8d2e4; --line: rgba(239,233,217,.55); }
+
+  header { width: min(960px, 100%); text-align: center; margin-bottom: 10px; }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(26px, 5vw, 44px);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    margin: 0;
+    color: var(--bone);
+    text-shadow: 0 0 18px rgba(196,61,82,.45), 0 2px 0 #000;
+  }
+  h1 .accent { color: var(--blood); }
+  .subtitle { color: var(--gold); letter-spacing: .28em; text-transform: uppercase; font-size: 11px; margin-top: 2px; }
+  .tagline { color: var(--muted); font-size: 12px; margin: 6px 0 0; font-style: italic; }
+
+  .frame {
+    position: relative;
+    width: min(960px, 100%);
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #050409;
+    box-shadow: 0 18px 60px rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.6);
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, rgba(5,4,9,.92), rgba(9,6,14,.97));
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .panel {
+    width: min(620px, 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 20px 24px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  }
+  .panel h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    text-transform: uppercase; letter-spacing: .16em;
+    margin: 0 0 4px; color: var(--bone); font-size: 24px;
+  }
+  .panel h3 { color: var(--gold); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; margin: 18px 0 8px; }
+  .panel p { margin: 8px 0; color: var(--muted); }
+  .panel p em { color: var(--ink); }
+  .flavor { color: var(--cyan); font-style: italic; }
+  .danger { color: var(--blood); }
+
+  .menu { display: grid; gap: 8px; margin-top: 18px; }
+  button, .btn {
+    font: inherit;
+    color: var(--ink);
+    background: rgba(217,164,65,.06);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 9px 14px;
+    cursor: pointer;
+    text-align: left;
+    letter-spacing: .08em;
+    transition: background .12s, border-color .12s, transform .12s;
+  }
+  button:hover, .btn:hover { background: rgba(217,164,65,.16); border-color: var(--gold); transform: translateX(2px); }
+  button:active { transform: translateX(0); }
+  button.primary { color: #1a0d12; background: var(--gold); border-color: var(--gold); font-weight: 700; }
+  button.primary:hover { background: #efc069; }
+  button.ghost { border-color: rgba(154,145,168,.3); color: var(--muted); }
+  button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 10px 0; }
+  .keys kbd {
+    background: #191425; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 3px; padding: 2px 7px; color: var(--gold); font-size: 12px; white-space: nowrap;
+  }
+  .keys span { color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 14px 0; }
+  .stat { border: 1px solid var(--line); padding: 8px 10px; border-radius: var(--radius); }
+  .stat b { display: block; color: var(--ink); font-size: 17px; }
+  .stat small { color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(217,164,65,.14); }
+  th { color: var(--gold); text-transform: uppercase; letter-spacing: .1em; font-size: 10px; }
+  td.rank { color: var(--blood); width: 34px; }
+  td.name { color: var(--ink); }
+  td.value { text-align: right; color: var(--cyan); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tabs button { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
+  .source { font-size: 10px; color: var(--muted); text-align: right; margin-top: 8px; }
+
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  input[type="text"] {
+    font: inherit; color: var(--ink); background: #100c18;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 8px 10px; width: min(220px, 100%);
+  }
+  .status { font-size: 11px; color: var(--muted); min-height: 18px; }
+
+  .touch { width: min(960px, 100%); display: none; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .touch .group { display: flex; gap: 8px; }
+  .touch button { min-width: 58px; text-align: center; user-select: none; touch-action: manipulation; }
+  @media (pointer: coarse) { .touch { display: flex; } }
+
+  footer {
+    width: min(960px, 100%);
+    margin-top: 14px;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    color: var(--muted); font-size: 11px;
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--gold); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  body.reduced-motion * { transition: none !important; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Jobvania <span class="accent">//</span> Symphony of Rejection</h1>
+    <div class="subtitle">A gothic platformer about the hiring process</div>
+    <p class="tagline">"The castle is hiring. The castle is always hiring."</p>
+  </header>
+
+  <div class="frame">
+    <canvas id="game" width="960" height="540" aria-label="Jobvania game canvas" role="img"></canvas>
+    <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title"></div>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </div>
+
+  <div class="touch" id="touch" aria-label="Touch controls">
+    <div class="group">
+      <button type="button" data-key="left" aria-label="Move left">&#8592;</button>
+      <button type="button" data-key="right" aria-label="Move right">&#8594;</button>
+    </div>
+    <div class="group">
+      <button type="button" data-key="weapon" aria-label="Cycle sub-weapon">SUB</button>
+      <button type="button" data-key="sub" aria-label="Use sub-weapon">CAST</button>
+      <button type="button" data-key="attack" aria-label="Whip attack">WHIP</button>
+      <button type="button" data-key="jump" aria-label="Jump">JUMP</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>v1.0.0 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
+  </footer>
+
+<script>
+/*__INLINE__*/
+</script>
+</body>
+</html>

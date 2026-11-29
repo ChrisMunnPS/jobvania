@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Headless Chromium smoke test for Jobvania.
+
+Checks:
+  - the strict hash CSP is present, current and free of escape hatches
+  - the game boots without runtime errors and renders the title overlay
+  - movement, jumping, whip timing and sub-weapon casting respond to input
+  - stage progression, boss spawning and the shared scoring rules work
+  - corrupt versioned saves and hostile display names are rejected
+  - the real page's CSP blocks an injected script
+
+Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PAGE = ROOT / "index.html"
+
+
+def fail(message: str) -> None:
+    raise SystemExit("smoke: " + message)
+
+
+def digest(data: bytes) -> str:
+    return base64.b64encode(hashlib.sha256(data).digest()).decode()
+
+
+def verify_csp(source: bytes) -> None:
+    match = re.search(rb'<meta http-equiv="Content-Security-Policy" content="([^"]*)"', source)
+    if not match:
+        fail("CSP meta tag missing")
+    csp = match.group(1).decode()
+    if "default-src 'none'" not in csp:
+        fail("default-src is not 'none'")
+    if "unsafe-inline" in csp or "unsafe-eval" in csp or "'eval'" in csp:
+        fail("CSP contains an escape hatch")
+    if "connect-src http://localhost:8787" not in csp:
+        fail("CSP does not pin the optional leaderboard origin")
+    for tag in ("style", "script"):
+        blocks = re.findall(rb'<' + tag.encode() + rb'(?:\s[^>]*)?>(.*?)</' + tag.encode() + rb'>', source, re.S)
+        if len(blocks) != 1:
+            fail(f"expected one <{tag}> block")
+        expected = "'sha256-" + digest(blocks[0]) + "'"
+        if expected not in csp:
+            fail(f"stale {tag} CSP hash")
+
+
+BOOTSTRAP = """<script>
+window.__jobErrors = [];
+window.addEventListener('error', function (e) { window.__jobErrors.push(String(e.message)); });
+</script>
+"""
+
+TEST = """<script>
+(function () {
+  var checks = [];
+  function ok(name, condition) { checks.push({ name: name, pass: !!condition }); }
+  function near(a, b, tolerance) { return Math.abs(a - b) <= (tolerance || 0.001); }
+  try {
+    var api = window.__jobvania;
+    ok('api exposed', !!api);
+    var C = api.core;
+    ok('title overlay rendered', /BEGIN APPLICATION/.test(document.getElementById('overlay').textContent));
+    ok('no boot errors', window.__jobErrors.length === 0);
+
+    api.start();
+    var s = api.state;
+    ok('run started', s && s.screen === 'playing');
+    var startX = s.player.x;
+    api.key('right', true); api.step(0.8); api.key('right', false);
+    ok('movement', s.player.x > startX + 40);
+    ok('camera tracks', s.cameraX >= 0);
+
+    api.key('jump', true); api.step(0.02); api.key('jump', false);
+    ok('jump impulse', s.player.vy < 0);
+    api.step(1.2);
+    ok('landing', s.player.onGround === true);
+
+    s.player.clout = 9;
+    api.key('attack', true); api.step(0.02); api.key('attack', false);
+    ok('whip cooldown', s.player.attackCd > 0);
+    api.key('sub', true); api.step(0.02); api.key('sub', false);
+    ok('sub-weapon consumes clout', s.player.clout < 9);
+    api.key('next', true); api.step(0.02); api.key('next', false);
+    ok('weapon cycles', s.player.weapon === 'referral');
+
+    var run = { board: 'streak', durationMs: 35000,
+      events: [{ t: 1000, type: 'kill' }, { t: 30000, type: 'kill' }], version: C.VERSION };
+    var computed = C.computeRun(run);
+    ok('shared scoring', computed && computed.kills === 2 && computed.score === 360);
+    ok('checksum format', /^[0-9a-f]{16}$/.test(C.fnv1a(C.canonicalRun(run))));
+    ok('corrupt save rejected', C.normalizeSave('{"schema":1,"stage":999') === null);
+    var bidi = String.fromCharCode(0x202e);
+    ok('name sanitised', C.sanitizeName('<img src=x>' + bidi + 'Ada') === 'img srcxAda');
+
+    s.player.x = s.worldWidth - 100;
+    api.step(0.02);
+    ok('boss guards the exit', !!s.boss);
+    s.boss = null;
+    api.step(0.02);
+    ok('stage advances', s.stage === 1);
+
+    s.player.x = s.worldWidth - 950;
+    api.step(0.02);
+    ok('boss spawns', !!s.boss);
+
+    api.render();
+    var pixels = document.getElementById('game').getContext('2d').getImageData(0, 452, 1, 1).data;
+    ok('canvas renders the stage', pixels[3] === 255 && pixels[0] + pixels[1] + pixels[2] > 30);
+    ok('no runtime errors', window.__jobErrors.length === 0);
+  } catch (err) {
+    checks.push({ name: 'exception: ' + err.message, pass: false });
+  }
+  var failed = checks.filter(function (c) { return !c.pass; });
+  document.body.setAttribute('data-smoke', JSON.stringify({ total: checks.length, failed: failed }));
+})();
+</script>
+"""
+
+
+def chromium_path() -> str:
+    found = os.environ.get("CHROMIUM") or shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
+    if not found:
+        fail("Chromium not found; set CHROMIUM=/path/to/browser")
+    return found
+
+
+def run_browser(page: Path) -> str:
+    browser = chromium_path()
+    proc = subprocess.run(
+        [browser, "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+         "--no-first-run", "--virtual-time-budget=2500", "--dump-dom", page.as_uri()],
+        capture_output=True, text=True, timeout=90
+    )
+    if proc.returncode != 0:
+        fail("chromium exited with " + str(proc.returncode) + ": " + proc.stderr[-600:])
+    return proc.stdout
+
+
+def main() -> None:
+    source = PAGE.read_bytes()
+    verify_csp(source)
+
+    with tempfile.TemporaryDirectory(prefix="jobvania-smoke-") as tmp:
+        path = Path(tmp) / "index.html"
+        # The harness injects scripts, so the temp copy drops the pinned CSP.
+        # The real page's CSP was verified above and is enforced in its own run.
+        loose = re.sub(rb'<meta http-equiv="Content-Security-Policy"[^>]*>', b"", source, count=1)
+        loose = loose.replace(b"<script>", BOOTSTRAP.encode() + b"<script>", 1)
+        loose = loose.replace(b"</body>", TEST.encode() + b"</body>", 1)
+        path.write_bytes(loose)
+        dom = run_browser(path)
+
+    match = re.search(r'data-smoke="([^"]*)"', dom)
+    if not match:
+        fail("smoke script did not report results")
+    import html
+    payload = json.loads(html.unescape(match.group(1)))
+    for item in payload["failed"]:
+        print("smoke detail:", item["name"], file=sys.stderr)
+        fail(item["name"])
+    print(f"smoke: {payload['total']} checks passed")
+
+    # Real page with CSP intact: an injected script must be blocked by the hash.
+    with tempfile.TemporaryDirectory(prefix="jobvania-csp-") as tmp:
+        path = Path(tmp) / "tampered.html"
+        tampered = source.replace(
+            b"<script>",
+            b"<script>document.body.setAttribute('data-tampered','yes');</script><script>",
+            1,
+        )
+        path.write_bytes(tampered)
+        dom = run_browser(path)
+    if 'data-tampered="yes"' in dom:
+        fail("injected script executed despite CSP")
+    if "BEGIN APPLICATION" not in dom:
+        fail("game did not render on the real page")
+    print("smoke: CSP blocks injected script")
+
+
+if __name__ == "__main__":
+    main()
