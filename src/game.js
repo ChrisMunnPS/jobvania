@@ -55,6 +55,23 @@
     { id: 'speed', name: 'FAST-TRACK', msg: '10s speed boost', color: '#7de0a8' }
   ];
 
+  var DIFFICULTY = {
+    normal: { label: 'NORMAL', enemyHp: 1, enemyDmg: 1, enemySpeed: 1, bossHp: 1 },
+    medium: { label: 'MEDIUM', enemyHp: 1.4, enemyDmg: 1, enemySpeed: 1.12, bossHp: 1.3 },
+    hard:   { label: 'HARD',   enemyHp: 1.8, enemyDmg: 2, enemySpeed: 1.22, bossHp: 1.6 }
+  };
+
+  var CAMPAIGN_MESSAGES = [
+    'The role has been put on hold while we re-evaluate our budget priorities. We loved your energy.',
+    'Great news: the team loved you! Bad news: finance discovered budgeting. The role is on hold.',
+    'We are pausing hiring until Q5, which our calendar team is still locating.',
+    'Your offer has been approved, pending a budget that is currently in a meeting with another budget.',
+    'The headcount was approved, then unapproved, then re-approved as a "learning opportunity". Role on hold.',
+    'We have entered a strategic hiring pause. The strategy is to pause. The hiring is theoretical.',
+    'The position is still open, but the budget has been reallocated to a very confident slide deck.',
+    'Hiring freeze update: the freeze is thawing, refreezing, and asking for a revised forecast.'
+  ];
+
   function spawnRecruiterBoost() {
     if (!G || G.recruiterBoosted) return;
     G.recruiterBoosted = true;
@@ -235,6 +252,8 @@
   var inputMode = 'keys';
   var pendingMode = 'classic';
   var pendingSeed = 0;
+  var pendingDifficulty = 'normal';
+  var campaignMessageIndex = -1;
   var audio = null;
   var G = null;
   var lastFrame = 0;
@@ -383,9 +402,10 @@
       day: save && save.day ? save.day : C.utcDay(Date.now()),
       checkpointX: save ? save.checkpointX : 72,
       checkpoints: [], checkpointIndex: 0,
-      rushQueue: [], rushIndex: 0
+      rushQueue: [], rushIndex: 0,
+      difficulty: pendingDifficulty || 'normal'
     };
-    pendingMode = 'classic'; pendingSeed = 0;
+    pendingMode = 'classic'; pendingSeed = 0; pendingDifficulty = G.difficulty;
     if (G.mode === 'daily') { G.seed = pendingSeed || C.dailySeed(G.day); G.rng = C.makeRng(G.seed); G.board = 'daily'; }
     if (G.mode === 'rush') { G.board = 'rush'; loadRushStage(); }
     else loadStage(G.stage);
@@ -397,6 +417,36 @@
   function startMode(mode) {
     pendingMode = mode;
     pendingSeed = mode === 'daily' ? C.dailySeed(C.utcDay(Date.now())) : 0;
+    pendingDifficulty = 'normal';
+    startRun(false);
+  }
+
+  function campaignDifficulty() {
+    if (!G) return 'normal';
+    return DIFFICULTY[G.difficulty] ? G.difficulty : 'normal';
+  }
+
+  function nextCampaignDifficulty() {
+    var d = campaignDifficulty();
+    if (d === 'normal') return 'medium';
+    if (d === 'medium') return 'hard';
+    return 'hard';
+  }
+
+  function pickCampaignMessage() {
+    var count = CAMPAIGN_MESSAGES.length;
+    var index = Math.floor(Math.random() * count);
+    if (index === campaignMessageIndex && count > 1) {
+      index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+    campaignMessageIndex = index;
+    return CAMPAIGN_MESSAGES[index];
+  }
+
+  function startCampaignRun(difficulty) {
+    pendingMode = 'classic';
+    pendingSeed = 0;
+    pendingDifficulty = DIFFICULTY[difficulty] ? difficulty : 'normal';
     startRun(false);
   }
 
@@ -483,9 +533,12 @@
       ghost: { w: 30, h: 34, hp: 9, speed: 34, dmg: 2, color: '#c58cff', ghost: true }
     };
     var d = defs[type] || defs.filter;
+    var diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
     G.enemies.push({
       id: G.nextId++, type: type, x: x, y: y, w: d.w, h: d.h,
-      hp: d.hp, maxHp: d.hp, speed: d.speed, dmg: d.dmg, color: d.color,
+      hp: Math.ceil(d.hp * diff.enemyHp), maxHp: Math.ceil(d.hp * diff.enemyHp),
+      speed: d.speed * diff.enemySpeed, dmg: Math.max(1, Math.round(d.dmg * diff.enemyDmg)),
+      color: d.color,
       ghost: !!d.ghost, dir: -1, t: G.rng() * 6, cool: 1 + G.rng() * 2,
       baseY: y, dead: false, hitFlash: 0, stun: 0, knock: 0
     });
@@ -503,6 +556,8 @@
     var stageIndex = STAGES[G.stage].boss;
     var hp = kind === 'shredder' ? 60 : kind === 'wraith' ? 90 : kind === 'dracula' ? 220 : 70;
     if (kind === 'panel') kind = 'panel0';
+    var diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
+    hp = Math.ceil(hp * diff.bossHp);
     G.boss = {
       kind: kind, x: G.cameraX + 700, y: GROUND - 92, w: 78, h: 92,
       hp: hp, maxHp: hp, t: 0, phase: 0, cool: 1.4, lunge: 0,
@@ -524,9 +579,11 @@
       addKudos(500);
       return;
     }
+    var diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
+    var hp = Math.ceil(70 * diff.bossHp);
     G.boss = {
       kind: 'panel' + index, x: G.cameraX + 700, y: GROUND - 92, w: 78, h: 92,
-      hp: 70, maxHp: 70, t: 0, phase: 0, cool: 1.2, lunge: 0,
+      hp: hp, maxHp: hp, t: 0, phase: 0, cool: 1.2, lunge: 0,
       vulnerable: index === 1 ? false : true, stun: 0, hitFlash: 0,
       tell: null, dead: false
     };
@@ -591,6 +648,7 @@
     keys[name] = true;
     if (name === 'mute') { settings.muted = !settings.muted; saveSettings(); showOverlay('settings'); return; }
     if (name === 'pause' && G && (G.screen === 'playing' || G.screen === 'paused')) { togglePause(); return; }
+    if (G && G.screen === 'campaign' && !inFormField(e)) { startCampaignRun(G.campaign ? G.campaign.next : 'medium'); return; }
     if (name === 'enter' && (!overlay.hidden || (G && G.screen === 'title'))) { handleEnter(); return; }
     if (!overlay.hidden) {
       if (name === 'left' || name === 'up') moveFocus(-1);
@@ -776,10 +834,11 @@
   function handleEnter() {
     if (!G || G.screen === 'title') startRun(false);
     else if (G.screen === 'dead') restartFromCheckpoint();
+    else if (G.screen === 'campaign') startCampaignRun(G.campaign ? G.campaign.next : 'medium');
     else if (G.screen === 'won') {
       if (G.mode === 'rush') startMode('rush');
       else if (G.mode === 'daily') startMode('daily');
-      else startRun(false);
+      else startCampaignRun(campaignDifficulty());
     }
   }
 
@@ -1339,10 +1398,23 @@
     if (G.screen === 'won') return;
     G.ending = ending;
     G.result = buildResult(true);
-    G.screen = 'won';
     clearSave();
     beep(660, 0.4, 'triangle', 0.06);
     rumble(0.6, 200);
+    var isCampaignWin = G.mode === 'classic' && (ending === 'offer' || ending === 'freeze');
+    if (isCampaignWin) {
+      G.screen = 'campaign';
+      G.campaign = {
+        difficulty: campaignDifficulty(),
+        next: nextCampaignDifficulty(),
+        message: pickCampaignMessage(),
+        ending: ending
+      };
+      announce('Run complete. ' + ending + '. ' + G.campaign.message);
+      showOverlay('campaign');
+      return;
+    }
+    G.screen = 'won';
     announce('Run complete. ' + ending);
     showOverlay('won');
   }
@@ -1933,6 +2005,7 @@
     else if (kind === 'linkedout') renderLinkedOut();
     else if (kind === 'dead') renderDead();
     else if (kind === 'won') renderWon();
+    else if (kind === 'campaign') renderCampaign();
     else if (kind === 'leaderboard') renderLeaderboard(G ? G.board : 'streak');
     var first = menuButtons()[0];
     if (first) first.focus({ preventScroll: true });
@@ -2164,6 +2237,24 @@
     G.deathFill = fill;
   }
 
+  function renderCampaign() {
+    var c = G.campaign || { difficulty: campaignDifficulty(), next: nextCampaignDifficulty(), message: pickCampaignMessage(), ending: G.ending || 'offer' };
+    var box = panel('Role Status Update');
+    box.appendChild(el('p', c.message, 'flavor'));
+    var nextLabel = DIFFICULTY[c.next] ? DIFFICULTY[c.next].label : 'HARD';
+    box.appendChild(el('p', 'Next run: ' + nextLabel + ' difficulty.', 'status'));
+    var stats = el('div', null, 'stats');
+    stats.appendChild(stat('Ending', c.ending === 'freeze' ? 'Hiring Freeze' : 'Offer Letter'));
+    stats.appendChild(stat('Cleared on', (DIFFICULTY[c.difficulty] || DIFFICULTY.normal).label));
+    stats.appendChild(stat('Kudos', G.result ? G.result.kudos : G.kudos));
+    box.appendChild(stats);
+    box.appendChild(el('p', 'Press any key or click below to continue.', 'status'));
+    var menu = el('div', null, 'menu');
+    menu.appendChild(button('CONTINUE — ' + nextLabel, function () { startCampaignRun(c.next); }, 'primary'));
+    menu.appendChild(button('MAIN MENU', function () { G.screen = 'title'; showOverlay('title'); }, 'ghost'));
+    box.appendChild(menu);
+  }
+
   function renderWon() {
     pushLinkedOutUnread(1);
     var title = G.ending === 'freeze' ? 'Hiring Freeze'
@@ -2194,7 +2285,7 @@
     menu.appendChild(button('NEW APPLICATION', function () {
       if (G.mode === 'rush') startMode('rush');
       else if (G.mode === 'daily') startMode('daily');
-      else startRun(false);
+      else startCampaignRun(campaignDifficulty());
     }, 'primary'));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay(G.result.run.board); }));
     menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'won'));

@@ -372,6 +372,33 @@ TEST = """<script>
       ok('LinkedOut back returns to result screen', /APPLICATION REJECTED|Talent Pool/i.test(document.getElementById('overlay').textContent));
     }
 
+    // Classic campaign win shows a hold/budget message and advances difficulty.
+    api.start();
+    var camp = api.state;
+    camp.mode = 'classic';
+    camp.difficulty = 'normal';
+    camp.stage = 4;
+    camp.boss = null;
+    camp.bossTriggered = true;
+    camp.player.x = camp.worldWidth - 50;
+    api.step(0.02);
+    ok('campaign screen shown', camp.screen === 'campaign' && !document.getElementById('overlay').hidden);
+    var campText = document.getElementById('overlay').textContent;
+    ok('campaign has hold message', /hold|budget|pause|freeze|headcount|reallocated/i.test(campText));
+    ok('campaign offers medium next', /MEDIUM/.test(campText));
+    var continueBtn = null;
+    var campBtns = document.querySelectorAll('#overlay button');
+    for (var cb = 0; cb < campBtns.length; cb++) { if (/CONTINUE/.test(campBtns[cb].textContent)) continueBtn = campBtns[cb]; }
+    ok('campaign continue present', !!continueBtn);
+    if (continueBtn) continueBtn.click();
+    ok('campaign continues to medium', api.state.screen === 'playing' && api.state.difficulty === 'medium');
+    // Finish medium -> hard.
+    api.state.mode = 'classic'; api.state.difficulty = 'medium'; api.state.stage = 4;
+    api.state.boss = null; api.state.bossTriggered = true;
+    api.state.player.x = api.state.worldWidth - 50;
+    api.step(0.02);
+    ok('medium leads to hard prompt', api.state.screen === 'campaign' && /HARD/.test(document.getElementById('overlay').textContent));
+
     api.startMode('daily');
     api.die();
     var dailyLink = document.querySelector('#overlay .challenge-link');

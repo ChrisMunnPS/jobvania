@@ -233,7 +233,7 @@ for the input and submission fixes, `v1.3.0` for game feel, boss tells and
 sharing, `v1.3.1` for immediate display-name saving, `v1.3.2` for scorecard
 layout and random rejection letters, `v1.4.0` for the LinkedOut inbox, `v1.5.0` for balance, recruiter boosts and screenshots. Notable
 changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog,
-and each release is tagged (`git tag -a v1.5.0 -m "Jobvania v1.5.0"`). The
+and each release is tagged (`git tag -a v1.5.1 -m "Jobvania v1.5.1"`). The
 in-game footer shows the running version.
 
 ## Development

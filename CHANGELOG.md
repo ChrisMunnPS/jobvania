@@ -4,6 +4,18 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.5.1 - 2026-11-30
+
+### Fixed
+
+- **Campaign win flow** — classic offer/freeze wins no longer leave a blank screen with a flashing cursor. They now show a random “role on hold / budgeting / hiring pause” message and wait for any key or click.
+- **Progressive campaign difficulty** — after the message, continue into Medium; completing Medium shows another hold message and continues into Hard.
+- **Overlay visibility** — `.overlay[hidden]` is now explicitly hidden, preventing hidden overlay artifacts.
+
+### Changed
+
+- Verification expanded to 84 headless Chromium smoke checks.
+
 ## v1.5.0 - 2026-11-30
 
 ### Added
@@ -227,6 +239,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.5.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.5.1
 [v1.5.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.5.0
 [v1.4.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.4.0
 [v1.3.2]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.2
