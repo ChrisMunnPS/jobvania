@@ -4,6 +4,28 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.5.0 - 2026-11-30
+
+### Added
+
+- **Recruiter NPC boosts** — a random helpful recruiter drop appears before
+  bosses (and between boss-rush bosses): coffee, clout, contractor armour, or a
+  short speed boost.
+- **LinkedOut unread notifications** — new fake LinkedOut messages add an unread
+  count, shown on the LinkedOut button and in the HUD; opening the inbox clears
+  it.
+- **README screenshots** — title, gameplay, boss and LinkedOut inbox captures.
+
+### Changed
+
+- **Stage clear restores will** — clearing a stage refills will to live.
+- **Clout regenerates faster** — passive clout ticks every 2.5s (was 4s).
+- **Drop-through platforms** — hold `S` / `↓` to fall through upper platforms.
+- **Unlimited low-damage shots** — Cover Letter, Referral Whip and Reference
+  Check cost 0 clout but deal reduced damage; premium sub-weapons still spend
+  clout.
+- Verification expanded to 78 headless Chromium smoke checks.
+
 ## v1.4.0 - 2026-11-30
 
 ### Added
@@ -205,6 +227,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replayed session tokens, impossible event rates, oversized payloads and
   hostile display names. Production refuses the default HMAC secret.
 
+[v1.5.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.5.0
 [v1.4.0]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.4.0
 [v1.3.2]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.2
 [v1.3.1]: https://github.com/ChrisMunnPS/jobvania/releases/tag/v1.3.1

@@ -34,10 +34,10 @@
   ];
 
   var WEAPONS = [
-    { id: 'cover', name: 'COVER LETTER', cost: 2, hint: 'Cheap paper projectile', glyph: 'X' },
-    { id: 'referral', name: 'REFERRAL WHIP', cost: 5, hint: 'Piercing. Ignores gatekeepers.', glyph: 'X' },
+    { id: 'cover', name: 'COVER LETTER', cost: 0, hint: 'Unlimited paper projectile. Low damage.', glyph: 'X' },
+    { id: 'referral', name: 'REFERRAL WHIP', cost: 0, hint: 'Unlimited piercing shot. Low damage, ignores gatekeepers.', glyph: 'X' },
     { id: 'darkmode', name: 'DARK MODE', cost: 3, hint: '6s shield vs ghosting', glyph: 'X' },
-    { id: 'reference', name: 'REFERENCE CHECK', cost: 4, hint: 'Homing. Finds the right contact.', glyph: 'X' },
+    { id: 'reference', name: 'REFERENCE CHECK', cost: 0, hint: 'Unlimited homing shot. Low damage.', glyph: 'X' },
     { id: 'standup', name: 'STANDUP MEETING', cost: 5, hint: 'Staggers every enemy on screen.', glyph: 'X' },
     { id: 'bypass', name: 'ATS BYPASS', cost: 7, hint: 'Dash through gatekeepers.', glyph: 'X' }
   ];
@@ -47,6 +47,33 @@
     salary: 'SALARY TRANSPARENCY', whisperer: 'ATS WHISPERER',
     portfolio: 'PORTFOLIO', timezone: 'TIMEZONE DIFFERENCE'
   };
+
+  var RECRUITER_POWERUPS = [
+    { id: 'coffee', name: 'RECRUITER COFFEE', msg: '+2 will to live', color: '#d9a441' },
+    { id: 'clout', name: 'NETWORKING BOOST', msg: '+4 clout', color: '#6fd6d2' },
+    { id: 'shield', name: 'CONTRACTOR ARMOUR', msg: '8s damage buffer', color: '#9b6bd6' },
+    { id: 'speed', name: 'FAST-TRACK', msg: '10s speed boost', color: '#7de0a8' }
+  ];
+
+  function spawnRecruiterBoost() {
+    if (!G || G.recruiterBoosted) return;
+    G.recruiterBoosted = true;
+    var pick = RECRUITER_POWERUPS[Math.floor(G.rng() * RECRUITER_POWERUPS.length)];
+    G.pickups.push({ kind: 'boost', boost: pick.id, name: pick.name, msg: pick.msg,
+      color: pick.color, x: C.clamp(G.player.x + 120, 40, G.worldWidth - 60), y: GROUND - 54, w: 28, h: 28, t: 0 });
+    pop(G.player.x + 120, GROUND - 90, 'RECRUITER TIP!', '#d9a441');
+  }
+
+  function applyRecruiterBoost(pick) {
+    var p = G.player;
+    if (pick.boost === 'coffee') p.will = Math.min(p.maxWill, p.will + 2);
+    else if (pick.boost === 'clout') p.clout = Math.min(p.maxClout, p.clout + 4);
+    else if (pick.boost === 'shield') p.shield = Math.max(p.shield, 8);
+    else if (pick.boost === 'speed') G.speedBoost = Math.max(G.speedBoost, 10);
+    pop(p.x, p.y - 24, pick.name, pick.color);
+    showMessage(pick.name, pick.msg, 1.8);
+    beep(660, 0.08, 'triangle', 0.04);
+  }
 
   var PAD_BUTTONS = Object.freeze({
     jump: 0, attack: 1, sub: 2, cycle: 3, prev: 4, next: 5,
@@ -221,7 +248,8 @@
   }
   function defaultSettings() {
     return { schema: C.SAVE_SCHEMA, muted: false, reducedMotion: false,
-      highContrast: false, rumble: true, gamepadPrompts: true, name: 'ANON' };
+      highContrast: false, rumble: true, gamepadPrompts: true, name: 'ANON',
+      linkedOutUnread: 0 };
   }
   function saveSettings() {
     try { localStorage.setItem(C.STORAGE.settings, JSON.stringify(settings)); } catch (err) { /* storage may be blocked */ }
@@ -343,6 +371,7 @@
       kudos: save ? save.kudos : 0,
       deaths: 0, streak: 0, bestStreak: 0, lastGhostAt: 0,
       combo: 0, maxCombo: 0, comboTimer: 0,
+      speedBoost: 0, recruiterBoosted: false,
       boss: null, bossTriggered: false, nextId: 1,
       wave: 0, waveTimer: 0, coffeeUsed: false, secretPath: false,
       internal: null, internalTimer: 0, ending: null,
@@ -378,10 +407,12 @@
     G.enemies.length = 0; G.shots.length = 0; G.pickups.length = 0;
     G.player.x = 90; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
     G.cameraX = 0;
+    G.recruiterBoosted = false;
     G.rushQueue = ['shredder', 'wraith', 'panel0', 'panel1', 'panel2', 'panel3', 'dracula'];
     G.rushIndex = 0;
     showMessage('BOSS RUSH', 'Seven interviewers. No breaks.', 2.4);
     announce('Boss rush started');
+    spawnRecruiterBoost();
     spawnBoss(G.rushQueue[0]);
     writeSave();
   }
@@ -392,6 +423,7 @@
     G.particles.length = 0; G.pops.length = 0;
     G.boss = null; G.bossTriggered = false; G.nextId = 1;
     G.wave = 0; G.waveTimer = 0; G.internal = null; G.internalTimer = 0;
+    G.recruiterBoosted = false;
     var stage = STAGES[index];
     G.worldWidth = stage.len;
     G.platforms = [{ x: 0, y: GROUND, w: stage.len, h: 88 }];
@@ -531,8 +563,8 @@
 
   function keyName(e) {
     var k = e.key.toLowerCase();
-    var map = { arrowleft: 'left', arrowright: 'right', arrowup: 'jump', ' ': 'jump', 'a': 'left', 'd': 'right',
-      'w': 'jump', 'j': 'attack', 'x': 'attack', 'k': 'sub', 'c': 'sub', 'q': 'prev', 'e': 'next',
+    var map = { arrowleft: 'left', arrowright: 'right', arrowup: 'jump', arrowdown: 'down', ' ': 'jump', 'a': 'left', 'd': 'right',
+      'w': 'jump', 's': 'down', 'j': 'attack', 'x': 'attack', 'k': 'sub', 'c': 'sub', 'q': 'prev', 'e': 'next',
       '1': 'coffee', 'f': 'coffee', 'p': 'pause', 'escape': 'pause', 'm': 'mute', 'enter': 'enter', 'h': 'help' };
     return map[k] || k;
   }
@@ -553,7 +585,7 @@
       return;
     }
     if (e.target && e.target.tagName === 'BUTTON' && (name === 'enter' || name === 'jump')) return;
-    if (['left', 'right', 'jump', 'attack', 'sub', 'coffee', 'pause', 'enter'].indexOf(name) !== -1) e.preventDefault();
+    if (['left', 'right', 'down', 'jump', 'attack', 'sub', 'coffee', 'pause', 'enter'].indexOf(name) !== -1) e.preventDefault();
     inputMode = 'keys';
     if (!keys[name]) edges[name] = true;
     keys[name] = true;
@@ -789,7 +821,7 @@
         var remaining = RELIC_IDS.filter(function (id) { return G.player.relics.indexOf(id) === -1; });
         var isRelic = G.rng() > 0.62 && remaining.length && G.player.relics.length < 4;
         G.pickups.push({ kind: isRelic ? remaining[Math.floor(G.rng() * remaining.length)] : 'coffee',
-          x: enemy.x, y: enemy.y - 4, t: 0 });
+          x: enemy.x, y: enemy.y - 4, w: 20, h: 20, t: 0 });
       }
     }
   }
@@ -822,6 +854,8 @@
         G.rushIndex++;
         if (G.rushIndex >= G.rushQueue.length) finishRun('rush');
         else {
+          G.recruiterBoosted = false;
+          spawnRecruiterBoost();
           var wait = 1.4;
           G.pops.push({ x: b.x, y: b.y - 30, text: '', color: '', life: wait,
             onEnd: function () { spawnBoss(G.rushQueue[G.rushIndex]); } });
@@ -889,12 +923,12 @@
   function useSub() {
     var p = G.player;
     var w = WEAPONS.filter(function (x) { return x.id === p.weapon; })[0] || WEAPONS[0];
-    if (p.clout < w.cost) { showMessage('NOT ENOUGH CLOUT', 'Try a cheaper tool.', 1); return; }
-    p.clout -= w.cost;
+    if (w.cost > 0 && p.clout < w.cost) { showMessage('NOT ENOUGH CLOUT', 'Try a cheaper tool.', 1); return; }
+    if (w.cost > 0) p.clout -= w.cost;
     rumble(0.35, 60);
-    if (w.id === 'cover') spawnShot('cover', p.x + p.dir * 20, p.y + 10, p.dir * 420, 0, 5);
-    else if (w.id === 'referral') spawnShot('referral', p.x + p.dir * 20, p.y + 12, p.dir * 560, 0, 14);
-    else if (w.id === 'reference') spawnShot('reference', p.x + p.dir * 20, p.y + 12, p.dir * 300, -40, 8);
+    if (w.id === 'cover') spawnShot('cover', p.x + p.dir * 20, p.y + 10, p.dir * 420, 0, 2);
+    else if (w.id === 'referral') spawnShot('referral', p.x + p.dir * 20, p.y + 12, p.dir * 560, 0, 4);
+    else if (w.id === 'reference') spawnShot('reference', p.x + p.dir * 20, p.y + 12, p.dir * 300, -40, 3);
     else if (w.id === 'standup') {
       showMessage('STANDUP MEETING', 'Everyone align. Nobody speaks.', 1.4);
       G.enemies.forEach(function (e) {
@@ -952,9 +986,10 @@
     p.attackCd = Math.max(0, p.attackCd - dt);
     p.shield = Math.max(0, p.shield - dt);
     p.interrupt = Math.max(0, p.interrupt - dt);
+    G.speedBoost = Math.max(0, G.speedBoost - dt);
     p.anim += dt;
     p.cloutTimer += dt;
-    if (p.cloutTimer >= 4) { p.cloutTimer -= 4; p.clout = Math.min(p.maxClout, p.clout + 1); }
+    if (p.cloutTimer >= 2.5) { p.cloutTimer -= 2.5; p.clout = Math.min(p.maxClout, p.clout + 1); }
 
     if (consume('prev')) cycleWeapon(-1);
     if (consume('next')) cycleWeapon(1);
@@ -966,7 +1001,7 @@
     var leftHeld = held('left'), rightHeld = held('right');
     var moving = leftHeld || rightHeld;
     p.still = moving ? 0 : p.still + dt;
-    var speed = G.player.shield > 0 ? 190 : 226;
+    var speed = (G.player.shield > 0 ? 190 : 226) * (G.speedBoost > 0 ? 1.35 : 1);
     if (leftHeld && !rightHeld) { p.vx = Math.max(p.vx - (p.onGround ? 2000 : 1100) * dt, -speed); p.dir = -1; }
     else if (rightHeld && !leftHeld) { p.vx = Math.min(p.vx + (p.onGround ? 2000 : 1100) * dt, speed); p.dir = 1; }
     else p.vx *= Math.pow(0.0009, dt);
@@ -982,9 +1017,11 @@
     var prevBottom = p.y + p.h;
     p.y += p.vy * dt;
     p.onGround = false;
+    var dropping = held('down');
     for (var i = 0; i < G.platforms.length; i++) {
       var plat = G.platforms[i];
-      if (p.vy >= 0 && prevBottom <= plat.y + 6 && p.y + p.h >= plat.y &&
+      /* Drop through upper platforms by holding down; land only when falling. */
+      if (!dropping && p.vy >= 0 && prevBottom <= plat.y + 6 && p.y + p.h >= plat.y &&
           p.x + p.w > plat.x && p.x < plat.x + plat.w) {
         p.y = plat.y - p.h; p.vy = 0; p.onGround = true;
       }
@@ -1065,9 +1102,10 @@
   }
 
   function shotDamage(kind) {
-    if (kind === 'referral') return 14;
-    if (kind === 'reference') return 8;
-    return 5;
+    /* Shots are unlimited but intentionally weak; whip and specials do the real work. */
+    if (kind === 'referral') return 4;
+    if (kind === 'reference') return 3;
+    return 2;
   }
 
   function updateShots(dt) {
@@ -1131,12 +1169,13 @@
     for (var i = G.pickups.length - 1; i >= 0; i--) {
       var item = G.pickups[i];
       item.t += dt;
-      if (overlap(p, { x: item.x, y: item.y, w: 18, h: 18 })) {
+      if (overlap(p, { x: item.x, y: item.y, w: item.w || 18, h: item.h || 18 })) {
         if (item.kind === 'coffee') { p.coffee = Math.min(9, p.coffee + 1); pop(item.x, item.y, 'COFFEE', '#d9a441'); }
+        else if (item.kind === 'boost') applyRecruiterBoost(item);
         else {
           if (p.relics.indexOf(item.kind) === -1) p.relics.push(item.kind);
-          pop(item.x, item.y, item.kind === 'salary' ? 'SALARY TRANSPARENCY' : 'ATS WHISPERER', '#6fd6d2');
-          announce('Relic acquired: ' + item.kind);
+          pop(item.x, item.y, RELIC_NAMES[item.kind] || item.kind.toUpperCase(), '#6fd6d2');
+          announce('Relic acquired: ' + (RELIC_NAMES[item.kind] || item.kind));
         }
         beep(880, 0.16, 'sine', 0.05);
         G.pickups.splice(i, 1);
@@ -1148,7 +1187,10 @@
     var b = G.boss;
     var p = G.player;
     var stageBoss = STAGES[G.stage].boss;
-    if (!b && !G.bossTriggered && stageBoss !== 'waves' && p.x > G.worldWidth - 1000) spawnBoss(stageBoss);
+    if (!b && !G.bossTriggered && stageBoss !== 'waves' && p.x > G.worldWidth - 1000) {
+      if (!G.recruiterBoosted) spawnRecruiterBoost();
+      spawnBoss(stageBoss);
+    }
 
     if (G.internal) {
       var it = G.internal;
@@ -1244,8 +1286,10 @@
           if (!G.coffeeUsed) G.secretPath = true;
           logEvent('stage'); addKudos(500);
           showMessage('TAKE-HOME COMPLETE', 'The role has been filled. Apply again.', 2.4);
+          advanceStage();
           return;
         }
+        if (G.wave === 1 && !G.recruiterBoosted) spawnRecruiterBoost();
         showMessage('ASSIGNMENT ' + G.wave + ' / 6', 'Due in 12 hours. No payment.', 1.8);
         for (var i = 0; i < 3; i++) {
           spawnEnemy(i === 2 ? 'filter' : 'intern', G.cameraX + 560 + i * 90, GROUND - 44);
@@ -1274,6 +1318,7 @@
   function advanceStage() {
     logEvent('stage'); addKudos(500);
     if (G.stage >= STAGES.length - 1) { finishRun(G.ending || 'offer'); return; }
+    G.player.will = G.player.maxWill;
     G.checkpointX = 72;
     loadStage(G.stage + 1);
     beep(520, 0.22, 'triangle', 0.05);
@@ -1573,6 +1618,14 @@
     for (var i = 0; i < G.pickups.length; i++) {
       var p = G.pickups[i];
       var y = p.y + Math.sin(p.t * 3) * 3;
+      if (p.kind === 'boost') {
+        ctx.fillStyle = p.color || '#d9a441';
+        ctx.fillRect(p.x, y, p.w, p.h);
+        ctx.strokeStyle = '#efe9d9'; ctx.globalAlpha = 0.8; ctx.strokeRect(p.x - 1, y - 1, p.w + 2, p.h + 2); ctx.globalAlpha = 1;
+        ctx.fillStyle = '#0b0714'; ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('NPC', p.x + p.w / 2, y + 18);
+        continue;
+      }
       ctx.fillStyle = p.kind === 'coffee' ? '#d9a441' : '#6fd6d2';
       ctx.fillRect(p.x, y, 16, 16);
       ctx.fillStyle = '#0b0714'; ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'center';
@@ -1622,6 +1675,10 @@
     ctx.fillStyle = '#9a91a8'; ctx.fillText('LV ' + p.level + '  XP ' + p.xp + '/' + (p.level * 34), 274, 18);
     ctx.fillStyle = '#d9a441'; ctx.font = '15px ui-monospace, monospace';
     ctx.fillText('KUDOS ' + G.kudos, 274, 41);
+    if (settings.linkedOutUnread > 0) {
+      ctx.textAlign = 'left'; ctx.fillStyle = '#6fd6d2'; ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText('LINKEDOUT (' + settings.linkedOutUnread + ')', 430, 41);
+    }
 
     var stageName = G.mode === 'rush' ? 'BOSS RUSH — ' + Math.min(G.rushIndex + 1, 7) + '/7'
       : G.mode === 'daily' ? 'DAILY RUN — ' + G.day : STAGES[G.stage].name;
@@ -1913,9 +1970,19 @@
     return index;
   }
 
+  function pushLinkedOutUnread(count) {
+    var n = Math.max(0, Math.floor(count || 0));
+    settings.linkedOutUnread = Math.min(99, (settings.linkedOutUnread || 0) + n);
+    saveSettings();
+  }
+
   function openLinkedOut(from) {
     linkedOutReturn = from || 'title';
     pickLinkedOut();
+    if (settings.linkedOutUnread > 0) {
+      settings.linkedOutUnread = 0;
+      saveSettings();
+    }
     showOverlay('linkedout');
   }
 
@@ -1939,6 +2006,12 @@
 
   function countMessages() { return LINKEDOUT_MESSAGES.length; }
 
+  function linkedOutButton(label, from) {
+    var unread = settings.linkedOutUnread || 0;
+    var text = unread > 0 ? label + ' (' + unread + ')' : label;
+    return button(text, function () { openLinkedOut(from); });
+  }
+
   function renderTitle() {
     var box = panel('Jobvania');
     box.appendChild(el('p', 'A gothic platformer about the job hunt. Punch the system, not the recruiters.', 'flavor'));
@@ -1948,7 +2021,7 @@
     menu.appendChild(button(hasSave ? 'CONTINUE APPLICATION' : 'BEGIN APPLICATION', function () { startRun(hasSave); }, 'primary'));
     menu.appendChild(button('BOSS RUSH', function () { startMode('rush'); }));
     menu.appendChild(button('DAILY RUN — ' + C.utcDay(Date.now()), function () { startMode('daily'); }));
-    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('title'); }));
+    menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'title'));
     menu.appendChild(button('CONTROLS', function () { showOverlay('controls'); }));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay('leaderboard'); }));
     menu.appendChild(button('SETTINGS', function () { showOverlay('settings'); }));
@@ -1995,7 +2068,7 @@
     box.appendChild(el('p', 'Your status has not changed.', 'flavor'));
     var menu = el('div', null, 'menu');
     menu.appendChild(button('RESUME', togglePause, 'primary'));
-    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('pause'); }));
+    menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'pause'));
     menu.appendChild(button('CONTROLS', function () { showOverlay('controls'); }));
     menu.appendChild(button('SETTINGS', function () { showOverlay('settings'); }));
     menu.appendChild(button('WITHDRAW APPLICATION', function () { clearSave(); startRun(false); }, 'ghost'));
@@ -2062,6 +2135,7 @@
 
   function renderDead() {
     var box = panel('Added to Talent Pool');
+    pushLinkedOutUnread(1 + Math.floor(Math.random() * 2));
     box.appendChild(el('p', 'Automated correspondence regarding your application', 'status'));
     box.appendChild(el('div', currentRejection(), 'letter'));
     var bar = el('div', null, 'stat');
@@ -2085,12 +2159,13 @@
       statusBox.appendChild(el('p', fillLetter(STATUS_UPDATES[index]), 'flavor'));
       statusBox.appendChild(button('BACK', function () { showOverlay('dead'); }, 'ghost'));
     }, 'ghost'));
-    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('dead'); }, 'ghost'));
+    menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'dead'));
     box.appendChild(menu);
     G.deathFill = fill;
   }
 
   function renderWon() {
+    pushLinkedOutUnread(1);
     var title = G.ending === 'freeze' ? 'Hiring Freeze'
       : G.ending === 'internal' ? 'Internal Candidate'
       : G.ending === 'rush' ? 'Panel Gauntlet Cleared'
@@ -2122,7 +2197,7 @@
       else startRun(false);
     }, 'primary'));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay(G.result.run.board); }));
-    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('won'); }, 'ghost'));
+    menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'won'));
     box.appendChild(menu);
   }
 

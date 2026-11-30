@@ -34,12 +34,23 @@ when serving the page over HTTP. `JOBVANIA_HOST`, `PORT`, `JOBVANIA_DATA_DIR`
 and `JOBVANIA_TRUST_PROXY` are also supported. Never run the service on a
 public interface without TLS termination and a real secret.
 
+## Screenshots
+
+| Title | Gameplay |
+| --- | --- |
+| ![Jobvania title screen](docs/screenshots/title.png) | ![Jobvania gameplay](docs/screenshots/gameplay.png) |
+
+| Boss encounter | LinkedOut inbox |
+| --- | --- |
+| ![Boss encounter](docs/screenshots/boss.png) | ![LinkedOut inbox](docs/screenshots/linkedout.png) |
+
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | `A` / `D` or `←` / `→` | Move |
 | `W` / `Space` / `↑` | Jump |
+| `S` / `↓` | Drop through upper platform |
 | `J` / `X` | Resume Slam (whip) |
 | `K` / `C` | Use sub-weapon |
 | `Q` / `E` | Cycle sub-weapon |
@@ -130,9 +141,14 @@ Relics: **Salary Transparency** reveals boss health and the pay band;
 
 - **Style chains** — kills within 2.5 seconds stack a combo multiplier; taking
   a ghost hit breaks the chain. The best chain feeds the combo leaderboard.
+- **Drop-through platforms** — hold `S` / `↓` to fall through upper platforms.
 - **One save point per circle** — circles 1–4 each have a single mid-stage
   "RE-SUBMIT" point; the throne has none. Death resumes from that point instead
-  of restarting the whole circle.
+  of restarting the whole circle. Clearing a stage restores your will to live.
+- **Recruiter NPC boosts** — a random recruiter drops a helpful power-up before
+  each boss: coffee, clout, contractor armour, or a short speed boost. Clearing a stage restores your will to live.
+- **Recruiter NPC boosts** — a random recruiter drops a helpful power-up before
+  each boss: coffee, clout, contractor armour, or a short speed boost.
 - **Boss Rush** — all seven interviewers back-to-back in one arena, with its
   own speed board.
 - **Daily Run** — one deterministic UTC seed per day for everyone, with a
@@ -197,7 +213,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 72 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 78 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -215,9 +231,9 @@ Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
 for the input and submission fixes, `v1.3.0` for game feel, boss tells and
 sharing, `v1.3.1` for immediate display-name saving, `v1.3.2` for scorecard
-layout and random rejection letters, `v1.4.0` for the LinkedOut inbox. Notable
+layout and random rejection letters, `v1.4.0` for the LinkedOut inbox, `v1.5.0` for balance, recruiter boosts and screenshots. Notable
 changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog,
-and each release is tagged (`git tag -a v1.4.0 -m "Jobvania v1.4.0"`). The
+and each release is tagged (`git tag -a v1.5.0 -m "Jobvania v1.5.0"`). The
 in-game footer shows the running version.
 
 ## Development

@@ -7,10 +7,10 @@ document explains the trust model and how to report a problem.
 
 | Version | Supported |
 | --- | --- |
-| 1.3.x | Yes |
-| 1.2.x | Yes |
-| 1.1.x | Yes |
-| 1.0.x | Yes |
+| 1.5.x | Yes |
+| 1.4.x | Yes |
+| 1.3.x | Security fixes only |
+| < 1.3 | No |
 
 ## Trust model
 

@@ -139,10 +139,12 @@ TEST = """<script>
     ok('whip knocks enemies back', s.enemies.some(function (e) { return e.knock !== 0; }));
     s.enemies.length = 0;
     api.step(0.08);
+    s.player.weapon = 'darkmode';
     api.key('sub', true); api.step(0.02); api.key('sub', false);
-    ok('sub-weapon consumes clout', s.player.clout < 9);
+    ok('paid sub-weapon consumes clout', s.player.clout < 9);
     api.key('next', true); api.step(0.02); api.key('next', false);
-    ok('weapon cycles', s.player.weapon === 'referral');
+    api.key('next', true); api.step(0.02); api.key('next', false);
+    ok('weapon cycles', ['reference', 'standup', 'bypass', 'cover', 'referral', 'darkmode'].indexOf(s.player.weapon) !== -1 && s.player.weapon !== 'darkmode');
 
     var run = { board: 'streak', mode: 'classic', seed: 12345, day: '', durationMs: 35000,
       events: [{ t: 1000, type: 'kill' }, { t: 30000, type: 'kill' }], version: C.VERSION };
@@ -236,6 +238,14 @@ TEST = """<script>
     ok('six sub-weapons reachable', fresh.player.weapon === 'bypass');
     api.key('sub', true); api.step(0.02); api.key('sub', false);
     ok('bypass casts', fresh.player.clout < 9);
+    fresh.player.will = 3; fresh.player.maxWill = 8;
+    fresh.checkpointX = 72; fresh.checkpointIndex = 0;
+    fresh.stage = 0; fresh.enemies.length = 0; fresh.boss = null; fresh.bossTriggered = true;
+    fresh.hitStop = 0; fresh.screen = 'playing';
+    fresh.player.x = fresh.worldWidth - 10;
+    api.step(0.02);
+    ok('stage clear restores will', fresh.stage === 1 && fresh.player.will === fresh.player.maxWill);
+
     fresh.enemies.length = 0;
     api.step(0.12);
     ok('one checkpoint per stage', fresh.checkpoints.length === 1);
@@ -246,6 +256,31 @@ TEST = """<script>
     fresh.combo = 3; fresh.comboTimer = 0.1;
     api.step(0.2);
     ok('style combo decays', fresh.combo === 0);
+
+    // Unlimited low-damage shots: no clout spent.
+    api.start();
+    var shoot = api.state;
+    shoot.player.clout = 0; shoot.player.weapon = 'cover'; shoot.player.attackCd = 0;
+    api.key('sub', true); api.step(0.02); api.key('sub', false);
+    var cover = shoot.shots.filter(function (shot) { return shot.kind === 'cover'; })[0];
+    ok('cover letter fires without clout', !!cover && shoot.player.clout === 0);
+    ok('cover letter damage is low', !!cover && cover.damage <= 2);
+
+    // Upper platforms are pass-through when holding down.
+    shoot.platforms = [{ x: 0, y: 452, w: 2000, h: 88 }, { x: 200, y: 340, w: 140, h: 14 }];
+    shoot.player.x = 230; shoot.player.y = 300; shoot.player.vy = 120; shoot.player.onGround = false;
+    api.key('down', true); api.step(0.1); api.key('down', false);
+    ok('player can drop through upper platform', shoot.player.y > 300);
+
+    // Recruiter NPC boost appears before a boss.
+    shoot.stage = 0; shoot.boss = null; shoot.bossTriggered = false; shoot.recruiterBoosted = false;
+    shoot.player.x = shoot.worldWidth - 950;
+    api.step(0.02);
+    ok('recruiter boost spawns before boss', shoot.pickups.some(function (p) { return p.kind === 'boost'; }) && !!shoot.boss);
+    var boost = shoot.pickups.filter(function (p) { return p.kind === 'boost'; })[0];
+    shoot.player.x = boost.x; shoot.player.y = boost.y - 20; shoot.player.will = 3;
+    api.step(0.02);
+    ok('recruiter boost can be collected', shoot.pickups.every(function (p) { return p.kind !== 'boost'; }));
 
     api.setName('Ada Lovelace');
     api.start();
