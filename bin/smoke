@@ -12,6 +12,7 @@ Checks:
   - scorecards and daily challenge links render without dependencies
   - display names persist from both fields with visible confirmation
   - scorecards scale to the viewport and rejections randomise without repeats
+  - LinkedOut inbox renders fake Geemail outreach with no real brands
   - corrupt versioned saves, v1 migration and hostile display names are handled
   - the real page's CSP blocks an injected script
 
@@ -78,6 +79,7 @@ TEST = """<script>
     ok('api exposed', !!api);
     var C = api.core;
     ok('title overlay rendered', /BEGIN APPLICATION/.test(document.getElementById('overlay').textContent));
+    ok('title includes LinkedOut inbox', /LINKEDOUT INBOX/.test(document.getElementById('overlay').textContent));
     api.render();
     var titlePixels = document.getElementById('game').getContext('2d').getImageData(480, 452, 1, 1).data;
     ok('title backdrop renders', titlePixels[3] === 255);
@@ -308,6 +310,32 @@ TEST = """<script>
       if (/SAVE SCORECARD/.test(overlayButtons[bi3].textContent)) saveCard = overlayButtons[bi3];
     }
     ok('scorecard button present', !!saveCard);
+
+    var linkedOutBtn = null;
+    overlayButtons = document.querySelectorAll('#overlay button');
+    for (var lo = 0; lo < overlayButtons.length; lo++) {
+      if (/LINKEDOUT INBOX/.test(overlayButtons[lo].textContent)) linkedOutBtn = overlayButtons[lo];
+    }
+    ok('LinkedOut button present', !!linkedOutBtn);
+    if (linkedOutBtn) {
+      linkedOutBtn.click();
+      var inboxText = document.getElementById('overlay').textContent;
+      ok('LinkedOut inbox renders', /LinkedOut.*Inbox/i.test(inboxText));
+      ok('LinkedOut uses Geemail', /@geemail[.]com/.test(inboxText));
+      ok('LinkedOut avoids real brands', !/LinkedIn|Gmail/i.test(inboxText));
+      ok('LinkedOut tags fake outreach', /FAKE JOB|CV WRITING SERVICE|GEEMAIL OUTREACH|NO RELEVANCE/.test(inboxText));
+      var nextMsg = null;
+      var inboxButtons = document.querySelectorAll('#overlay button');
+      for (var ib = 0; ib < inboxButtons.length; ib++) {
+        if (/NEXT MESSAGE/.test(inboxButtons[ib].textContent)) nextMsg = inboxButtons[ib];
+      }
+      if (nextMsg) nextMsg.click();
+      var inboxButtons2 = document.querySelectorAll('#overlay button');
+      for (var ib2 = 0; ib2 < inboxButtons2.length; ib2++) {
+        if (/BACK/.test(inboxButtons2[ib2].textContent)) { inboxButtons2[ib2].click(); break; }
+      }
+      ok('LinkedOut back returns to result screen', /APPLICATION REJECTED|Talent Pool/i.test(document.getElementById('overlay').textContent));
+    }
 
     api.startMode('daily');
     api.die();

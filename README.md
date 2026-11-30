@@ -72,6 +72,14 @@ Touch controls appear automatically on coarse-pointer devices. The game pauses
 on window blur and tab hide, and respects reduced-motion and high-contrast
 settings.
 
+### LinkedOut Inbox
+
+A satirical in-game inbox of fake outreach, accessible from the title screen,
+pause menu and result screens. Messages include CV-writing grifts, fake jobs,
+Geemail-address recruiters, and jobs with no relevance to you at all (Chief
+Synergy Officer, Remote Gondola Operator, etc.). The satire targets the grift
+and the process, never real people. No links, no tracking, no real brands.
+
 ### Feel and readability
 
 - **Coyote time and jump buffering.** A jump pressed just after leaving a ledge
@@ -189,7 +197,7 @@ production habits:
   `Permissions-Policy`, `no-store`, and a CORS allowlist that never reflects
   arbitrary origins.
 - **Verification.** `bin/check` runs syntax checks, 34 Node tests (unit plus
-  live HTTP integration), 65 headless Chromium smoke checks, CSP verification
+  live HTTP integration), 72 headless Chromium smoke checks, CSP verification
   and whitespace checks.
 
 ### What anti-cheat does and does not prove
@@ -207,10 +215,10 @@ Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
 for the input and submission fixes, `v1.3.0` for game feel, boss tells and
 sharing, `v1.3.1` for immediate display-name saving, `v1.3.2` for scorecard
-layout and random rejection letters. Notable changes are recorded in
-[CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each release is tagged
-(`git tag -a v1.3.2 -m "Jobvania v1.3.2"`). The in-game footer shows the
-running version.
+layout and random rejection letters, `v1.4.0` for the LinkedOut inbox. Notable
+changes are recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog,
+and each release is tagged (`git tag -a v1.4.0 -m "Jobvania v1.4.0"`). The
+in-game footer shows the running version.
 
 ## Development
 

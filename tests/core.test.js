@@ -15,7 +15,7 @@ function run(overrides) {
 }
 
 test('version and schema constants are stable', () => {
-  assert.equal(C.VERSION, '1.3.2');
+  assert.equal(C.VERSION, '1.4.0');
   assert.equal(C.SAVE_SCHEMA, 2);
   assert.equal(C.EVENT_SCHEMA, 2);
   assert.deepEqual(Object.keys(C.BOARDS), ['streak', 'speed', 'combo', 'rush', 'daily']);

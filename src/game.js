@@ -121,6 +121,81 @@
     'The role was filled internally, externally, and then unfunded.'
   ];
 
+  /* Static, obviously fake outreach. The joke is the grift and the process,
+   * never a real recruiter. No links, no network, no tracking. */
+  var LINKEDOUT_MESSAGES = [
+    {
+      from: 'Talent Scout 88', email: 'careers.team2026@geemail.com',
+      subject: 'Your profile is a perfect match (probably)', tag: 'FAKE JOB',
+      body: 'Hi {name}, we were impressed by your profile and also by everyone in your postal code. Remote Junior Senior Vice President. Seven years experience, entry-level pay, immediate start. Reply from your personal Geemail account only.'
+    },
+    {
+      from: 'CV Rescue Pros', email: 'bettercv.fast@geemail.com',
+      subject: 'We will rewrite your suffering', tag: 'CV WRITING SERVICE',
+      body: 'Our certified narrative engineers will turn "I was present during a meeting" into "drove cross-functional alignment at scale." ATS-optimised, keyword-approved, and completely legal in most countries. First rewrite free. Lifetime upgrade fee charged promptly.'
+    },
+    {
+      from: 'Global Hiring Desk', email: 'hr.opportunity.official@geemail.com',
+      subject: 'Urgent: paid training (unpaid)', tag: 'FAKE JOB',
+      body: 'We have 42 remote roles. No CV needed. Just send your bank details so we can pay you for the training you will pay for. Must be available immediately and own a laptop, a printer, and a positive attitude.'
+    },
+    {
+      from: 'Alex from Talent', email: 'alex.recruiting.now@geemail.com',
+      subject: 'Quick sync about your CV', tag: 'GEEMAIL OUTREACH',
+      body: 'Hi {name}, I came across your LinkedOut profile. We have a role that is basically made for you. The only catch is that the job description was written by a bot with a thesaurus. Are you free for a 15-minute call that will last 48 hours?'
+    },
+    {
+      from: 'Keyword Alchemist', email: 'ats.magic@geemail.com',
+      subject: 'Your CV is invisible', tag: 'CV WRITING SERVICE',
+      body: 'Did you know 93% of CVs are rejected by robots before a human blinks? Ours are written by humans who studied robots. Pay now for a PDF so beautiful that the ATS will at least respect its formatting.'
+    },
+    {
+      from: 'Startup Internships Ltd', email: 'founder.ceo@geemail.com',
+      subject: 'Founding Intern (equity)', tag: 'FAKE JOB',
+      body: 'We are building the Uber for umbrellas. You will be the tenth employee, reporting to the founder, the founder\'s dog, and a Notion board. Salary is equity, exposure, and a branded water bottle that says "rockstar".'
+    },
+    {
+      from: 'Recruitment Person', email: 'jobs.urgent248@geemail.com',
+      subject: 'Re: your application (we never opened it)', tag: 'GEEMAIL OUTREACH',
+      body: 'Hi {name}, we loved your application. We are moving you to the next round, which is a spreadsheet where your name is in column B. Please confirm your availability for next Tuesday, forever.'
+    },
+    {
+      from: 'CV Whisperer', email: 'miracle.cv@geemail.com',
+      subject: 'One small payment. One legendary CV.', tag: 'CV WRITING SERVICE',
+      body: 'We will add "stress-resistant", "synergy-ready" and "willing to attend meetings about meetings" to your CV. Refunds are available only if the hiring freeze is lifted and the moon is full.'
+    },
+    {
+      from: 'Official Careers Team', email: 'hiring.desk.official909@geemail.com',
+      subject: 'We cannot hire you yet, but we can train you', tag: 'FAKE JOB',
+      body: 'Congratulations {name}! You have been selected for a paid trial task. Payment arrives after the final interview, which is after the unpaid trial task, which is after the onboarding fee. Standard industry practice, apparently.'
+    },
+    {
+      from: 'People Person', email: 'talent.acquisition.7@geemail.com',
+      subject: 'Do you know anyone?', tag: 'GEEMAIL OUTREACH',
+      body: 'Hi {name}, this role is not a fit for you, but would you send it to every person you have ever met? Also connect with our founder, our founder\'s cousin, and our founder\'s cousin\'s LinkedOut guru. Referral bonus paid in "future".'
+    },
+    {
+      from: 'Opportunity Engine', email: 'open.roles.bot9@geemail.com',
+      subject: 'Chief Synergy Officer (no synergy)', tag: 'NO RELEVANCE',
+      body: 'Hi {name}, your background in "being alive near computers" makes you ideal for our Chief Synergy Officer role. You will own three synergies, report to a whiteboard, and attend a mandatory retreat in a spreadsheet. No synergy experience required.'
+    },
+    {
+      from: 'Hiring Funnel', email: 'talent.pipeline44@geemail.com',
+      subject: 'Remote Gondola Operator', tag: 'NO RELEVANCE',
+      body: 'We were impressed by your CV and ignored every line of it. Immediate opening: Remote Gondola Operator. Must be comfortable with heights, time zones, and the concept of a gondola. Training provided by a PDF named "training_FINAL_v7.pdf".'
+    },
+    {
+      from: 'People Ops Bot', email: 'hr.matchmaker@geemail.com',
+      subject: 'Perfect role: Junior Cheese Auditor', tag: 'NO RELEVANCE',
+      body: 'Hi {name}, we think you would be a great Junior Cheese Auditor. We do not know why. The algorithm matched on the word "brie" in your surname. The role is unpaid for the first 90 days, then paid in vouchers for a cheese shop that closed in 2019.'
+    },
+    {
+      from: 'Talent Everywhere', email: 'roles.for.you.365@geemail.com',
+      subject: 'Data Wizard (must be a wizard)', tag: 'NO RELEVANCE',
+      body: 'Our client is looking for a Data Wizard to turn spreadsheets into spells. You do not need spreadsheet experience, data experience, or a wand. You do need to reply within four minutes and explain why you would "die for the mission".'
+    }
+  ];
+
   var settings = loadSettings();
   var keys = Object.create(null);
   var edges = Object.create(null);
@@ -128,6 +203,8 @@
   var padEdges = Object.create(null);
   var pad = { index: -1, previous: [], current: null, active: false, announced: false };
   var overlayKind = 'title';
+  var linkedOutIndex = -1;
+  var linkedOutReturn = 'title';
   var inputMode = 'keys';
   var pendingMode = 'classic';
   var pendingSeed = 0;
@@ -541,7 +618,8 @@
 
   function menuBack() {
     if (overlay.hidden) return;
-    if (overlayKind === 'controls' || overlayKind === 'settings' || overlayKind === 'leaderboard') showOverlay(G && G.screen === 'paused' ? 'pause' : 'title');
+    if (overlayKind === 'linkedout') showOverlay(linkedOutReturn);
+    else if (overlayKind === 'controls' || overlayKind === 'settings' || overlayKind === 'leaderboard') showOverlay(G && G.screen === 'paused' ? 'pause' : 'title');
     else if (overlayKind === 'pause') togglePause();
     rumble(0.2, 40);
   }
@@ -1795,6 +1873,7 @@
     else if (kind === 'controls') renderControls();
     else if (kind === 'pause') renderPause();
     else if (kind === 'settings') renderSettings();
+    else if (kind === 'linkedout') renderLinkedOut();
     else if (kind === 'dead') renderDead();
     else if (kind === 'won') renderWon();
     else if (kind === 'leaderboard') renderLeaderboard(G ? G.board : 'streak');
@@ -1824,6 +1903,42 @@
     return box;
   }
 
+  function pickLinkedOut() {
+    var count = LINKEDOUT_MESSAGES.length;
+    var index = Math.floor(Math.random() * count);
+    if (index === linkedOutIndex && count > 1) {
+      index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+    linkedOutIndex = index;
+    return index;
+  }
+
+  function openLinkedOut(from) {
+    linkedOutReturn = from || 'title';
+    pickLinkedOut();
+    showOverlay('linkedout');
+  }
+
+  function renderLinkedOut() {
+    var box = panel('LinkedOut — Inbox');
+    box.appendChild(el('p', 'Unverified outreach from obvious fake accounts. The grift is the joke, not the people.', 'status'));
+    var msg = LINKEDOUT_MESSAGES[linkedOutIndex];
+    var card = el('div', null, 'inbox-card');
+    card.appendChild(el('div', msg.from + '  <' + msg.email + '>', 'inbox-meta'));
+    card.appendChild(el('h3', msg.subject, 'inbox-subject'));
+    card.appendChild(el('p', fillLetter(msg.body), 'inbox-body'));
+    card.appendChild(el('span', msg.tag, 'inbox-tag'));
+    box.appendChild(card);
+    var row = el('div', null, 'row');
+    row.appendChild(button('NEXT MESSAGE', function () { pickLinkedOut(); renderLinkedOut(); }, 'primary'));
+    row.appendChild(button('MARK AS READ', function () { announce('Message marked as read. Nothing changed.'); }, 'ghost'));
+    row.appendChild(button('BACK', function () { showOverlay(linkedOutReturn); }, 'ghost'));
+    box.appendChild(row);
+    box.appendChild(el('p', (linkedOutIndex + 1) + ' of ' + countMessages() + '  •  no links, no tracking, no real employers', 'status'));
+  }
+
+  function countMessages() { return LINKEDOUT_MESSAGES.length; }
+
   function renderTitle() {
     var box = panel('Jobvania');
     box.appendChild(el('p', 'A gothic platformer about the job hunt. Punch the system, not the recruiters.', 'flavor'));
@@ -1833,6 +1948,7 @@
     menu.appendChild(button(hasSave ? 'CONTINUE APPLICATION' : 'BEGIN APPLICATION', function () { startRun(hasSave); }, 'primary'));
     menu.appendChild(button('BOSS RUSH', function () { startMode('rush'); }));
     menu.appendChild(button('DAILY RUN — ' + C.utcDay(Date.now()), function () { startMode('daily'); }));
+    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('title'); }));
     menu.appendChild(button('CONTROLS', function () { showOverlay('controls'); }));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay('leaderboard'); }));
     menu.appendChild(button('SETTINGS', function () { showOverlay('settings'); }));
@@ -1879,6 +1995,7 @@
     box.appendChild(el('p', 'Your status has not changed.', 'flavor'));
     var menu = el('div', null, 'menu');
     menu.appendChild(button('RESUME', togglePause, 'primary'));
+    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('pause'); }));
     menu.appendChild(button('CONTROLS', function () { showOverlay('controls'); }));
     menu.appendChild(button('SETTINGS', function () { showOverlay('settings'); }));
     menu.appendChild(button('WITHDRAW APPLICATION', function () { clearSave(); startRun(false); }, 'ghost'));
@@ -1968,6 +2085,7 @@
       statusBox.appendChild(el('p', fillLetter(STATUS_UPDATES[index]), 'flavor'));
       statusBox.appendChild(button('BACK', function () { showOverlay('dead'); }, 'ghost'));
     }, 'ghost'));
+    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('dead'); }, 'ghost'));
     box.appendChild(menu);
     G.deathFill = fill;
   }
@@ -2004,6 +2122,7 @@
       else startRun(false);
     }, 'primary'));
     menu.appendChild(button('LEADERBOARD', function () { showOverlay(G.result.run.board); }));
+    menu.appendChild(button('LINKEDOUT INBOX', function () { openLinkedOut('won'); }, 'ghost'));
     box.appendChild(menu);
   }
 

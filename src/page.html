@@ -171,6 +171,20 @@
     max-height: 190px;
     overflow-y: auto;
   }
+  .inbox-card {
+    background: rgba(239,233,217,.04);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--cyan);
+    border-radius: var(--radius);
+    padding: 12px 14px; margin: 10px 0;
+  }
+  .inbox-meta { font-size: 10px; color: var(--muted); margin-bottom: 4px; overflow-wrap: anywhere; }
+  .inbox-subject { font-size: 13px; color: var(--bone); margin: 6px 0; letter-spacing: .03em; text-transform: none; }
+  .inbox-body { font-size: 12px; line-height: 1.55; color: var(--ink); margin: 8px 0; }
+  .inbox-tag {
+    display: inline-block; font-size: 9px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--gold); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
+  }
 
   .touch { width: min(960px, 100%); display: none; justify-content: space-between; gap: 10px; margin-top: 10px; }
   .touch .group { display: flex; gap: 8px; }
@@ -218,7 +232,7 @@
   </div>
 
   <footer>
-    <span>v1.3.2 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>v1.4.0 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
     <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
   </footer>
 
