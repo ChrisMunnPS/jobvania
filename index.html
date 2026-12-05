@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mt8gejEwAdeW6iVeGdAyK5t3HeYgpodmBjcGlS75V08='; style-src 'sha256-CHBAihXJutJzoSM6QOSLMUhA9xQU6soFsc+PXfWmmik='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X+c1l9HLLUwFUV0lEHCuFyx6sUSlNThi5/wlP5JczYg='; style-src 'sha256-CHBAihXJutJzoSM6QOSLMUhA9xQU6soFsc+PXfWmmik='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Jobvania: Symphony of Rejection — a gothic platformer about the absurdity of the job hunt. No tracking, no audio files, no dependencies.">
@@ -575,11 +575,16 @@
   ];
 
   var STAGES = [
-    { name: 'GATEHOUSE OF THE ATS', sub: 'Where keywords go to die', len: 3400, mix: ['filter', 'intern'], boss: 'shredder' },
-    { name: 'CATACOMBS OF GHOSTING', sub: 'Read receipts are a myth', len: 3800, mix: ['ghost', 'filter'], boss: 'wraith' },
-    { name: 'PANEL INTERVIEW CRYPT', sub: 'Four rounds of eye contact', len: 4200, mix: ['intern', 'micromanager'], boss: 'panel' },
-    { name: 'TOWER OF TAKE-HOME', sub: 'Six assignments, no compensation', len: 3600, mix: ['intern', 'filter'], boss: 'waves' },
-    { name: 'THRONE OF REJECTION', sub: 'Count Rejectionula awaits', len: 3000, mix: ['ghost', 'micromanager'], boss: 'dracula' }
+    { name: 'GATEHOUSE OF THE ATS', sub: 'Where keywords go to die', len: 3600, mix: ['filter', 'intern', 'screener'], boss: 'shredder',
+      props: ['desk', 'scanner', 'plant'], fog: 'rgba(120,150,210,.05)' },
+    { name: 'CATACOMBS OF GHOSTING', sub: 'Read receipts are a myth', len: 4000, mix: ['ghost', 'filter', 'drone'], boss: 'wraith',
+      props: ['tomb', 'candle', 'cobweb'], fog: 'rgba(170,110,220,.06)' },
+    { name: 'PANEL INTERVIEW CRYPT', sub: 'Four rounds of eye contact', len: 4400, mix: ['intern', 'micromanager', 'screener'], boss: 'panel',
+      props: ['chair', 'desk', 'screen'], fog: 'rgba(110,210,160,.05)' },
+    { name: 'TOWER OF TAKE-HOME', sub: 'Six assignments, no compensation', len: 3900, mix: ['intern', 'filter', 'drone', 'micromanager'], boss: 'waves',
+      props: ['laptop', 'papers', 'coffee'], fog: 'rgba(255,208,112,.05)' },
+    { name: 'THRONE OF REJECTION', sub: 'Count Rejectionula awaits', len: 3400, mix: ['ghost', 'micromanager', 'screener', 'drone'], boss: 'dracula',
+      props: ['banner', 'throne', 'chains'], fog: 'rgba(255,90,120,.06)' }
   ];
 
   var WEAPONS = [
@@ -934,7 +939,7 @@
       seed: seed, rng: C.makeRng(seed),
       player: newPlayer(save),
       enemies: [], shots: [], pickups: [], particles: [], pops: [],
-      platforms: [], worldWidth: 0, cameraX: 0, shake: 0,
+      platforms: [], props: [], worldWidth: 0, cameraX: 0, shake: 0,
       time: 0, elapsedMs: 0, events: [],
       kudos: save ? save.kudos : 0,
       deaths: 0, streak: 0, bestStreak: 0, lastGhostAt: 0,
@@ -1002,6 +1007,11 @@
   function loadRushStage() {
     G.worldWidth = 1100;
     G.platforms = [{ x: 0, y: GROUND, w: G.worldWidth, h: 88 }];
+    G.props = [
+      { kind: 'banner', x: 180, y: GROUND, w: 24, h: 24, back: true },
+      { kind: 'desk', x: 420, y: GROUND, w: 24, h: 24, back: true },
+      { kind: 'banner', x: 820, y: GROUND, w: 24, h: 24, back: true }
+    ];
     G.checkpoints = [];
     G.enemies.length = 0; G.shots.length = 0; G.pickups.length = 0;
     G.player.x = 90; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
@@ -1020,6 +1030,7 @@
     G.stage = index;
     G.enemies.length = 0; G.shots.length = 0; G.pickups.length = 0;
     G.particles.length = 0; G.pops.length = 0;
+    G.props = [];
     G.boss = null; G.bossTriggered = false; G.nextId = 1;
     G.wave = 0; G.waveTimer = 0; G.internal = null; G.internalTimer = 0;
     G.recruiterBoosted = false;
@@ -1027,13 +1038,28 @@
     G.worldWidth = stage.len;
     G.platforms = [{ x: 0, y: GROUND, w: stage.len, h: 88 }];
     var rng = C.makeRng(G.seed + index * 7919);
+    var propPool = stage.props || ['desk'];
     for (var x = 260; x < stage.len - 500; x += 190 + Math.floor(rng() * 130)) {
       var py = GROUND - 96 - Math.floor(rng() * 120);
-      G.platforms.push({ x: x, y: py, w: 96 + Math.floor(rng() * 64), h: 14 });
+      var pw = 96 + Math.floor(rng() * 64);
+      G.platforms.push({ x: x, y: py, w: pw, h: 14 });
       if (rng() > 0.55) spawnEnemy(stage.mix[Math.floor(rng() * stage.mix.length)], x + 30, py - 44);
+      if (rng() > 0.35) G.props.push({ kind: propPool[Math.floor(rng() * propPool.length)], x: x + 10 + Math.floor(rng() * Math.max(10, pw - 40)), y: py, w: 24, h: 24 });
     }
     for (var gx = 240; gx < stage.len - 420; gx += 420 + Math.floor(rng() * 280)) {
-      spawnEnemy(stage.mix[Math.floor(rng() * stage.mix.length)], gx, GROUND - 44);
+      var groundType = stage.mix[Math.floor(rng() * stage.mix.length)];
+      spawnEnemy(groundType, gx, GROUND - 44);
+      /* Occasional flying/extra enemy to vary pacing. */
+      if (rng() > 0.45 && stage.mix.length > 2) {
+        var extra = stage.mix[Math.floor(rng() * stage.mix.length)];
+        var ey = extra === 'drone' ? GROUND - 170 - Math.floor(rng() * 90) : GROUND - 44;
+        spawnEnemy(extra, gx + 120 + Math.floor(rng() * 120), ey);
+      }
+      if (rng() > 0.4) G.props.push({ kind: propPool[Math.floor(rng() * propPool.length)], x: gx + 30, y: GROUND, w: 24, h: 24 });
+    }
+    /* A few backdrop-only props near start/end for framing. */
+    for (var px = 120; px < stage.len - 120; px += 260 + Math.floor(rng() * 220)) {
+      if (rng() > 0.5) G.props.push({ kind: propPool[Math.floor(rng() * propPool.length)], x: px, y: GROUND, w: 24, h: 24, back: true });
     }
     /* Exactly one re-submission point per stage, for circles 1–4 only. */
     G.checkpoints = [];
@@ -1077,9 +1103,12 @@
 
   function spawnEnemy(type, x, y) {
     var defs = {
-      filter: { w: 30, h: 40, hp: 12, speed: 42, dmg: 1, color: '#8fb6ff' },
-      intern: { w: 22, h: 38, hp: 6, speed: 96, dmg: 1, color: '#7de0a8' },
-      ghost: { w: 30, h: 34, hp: 9, speed: 34, dmg: 2, color: '#c58cff', ghost: true }
+      filter:      { w: 30, h: 40, hp: 12, speed: 42, dmg: 1, color: '#8fb6ff' },
+      intern:      { w: 22, h: 38, hp: 6,  speed: 96, dmg: 1, color: '#7de0a8' },
+      ghost:       { w: 30, h: 34, hp: 9,  speed: 34, dmg: 2, color: '#c58cff', ghost: true },
+      micromanager:{ w: 28, h: 42, hp: 10, speed: 52, dmg: 1, color: '#ffb36b' },
+      screener:    { w: 26, h: 44, hp: 14, speed: 30, dmg: 1, color: '#8ef0ff' },
+      drone:       { w: 28, h: 24, hp: 7,  speed: 74, dmg: 1, color: '#d2a6ff', flyer: true }
     };
     var d = defs[type] || defs.filter;
     var diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
@@ -1088,7 +1117,7 @@
       hp: Math.ceil(d.hp * diff.enemyHp), maxHp: Math.ceil(d.hp * diff.enemyHp),
       speed: d.speed * diff.enemySpeed, dmg: Math.max(1, Math.round(d.dmg * diff.enemyDmg)),
       color: d.color,
-      ghost: !!d.ghost, dir: -1, t: G.rng() * 6, cool: 1 + G.rng() * 2,
+      ghost: !!d.ghost, flyer: !!d.flyer, dir: -1, t: G.rng() * 6, cool: 1 + G.rng() * 2,
       baseY: y, dead: false, hitFlash: 0, stun: 0, knock: 0
     });
   }
@@ -1096,7 +1125,9 @@
   function spawnShot(kind, x, y, vx, vy, damage, ghost) {
     var friendly = kind === 'cover' || kind === 'referral' || kind === 'reference';
     var slow = !friendly && G.player.relics.indexOf('timezone') !== -1 ? 0.68 : 1;
-    G.shots.push({ kind: kind, x: x, y: y, w: kind === 'sheet' ? 20 : 12, h: kind === 'sheet' ? 12 : 12,
+    var w = (kind === 'sheet' || kind === 'email') ? 20 : (kind === 'scan' ? 22 : 12);
+    var h = (kind === 'sheet' || kind === 'email') ? 12 : (kind === 'scan' ? 4 : 12);
+    G.shots.push({ kind: kind, x: x, y: y, w: w, h: h,
       vx: vx * slow, vy: vy * slow, damage: damage || 1, ghost: !!ghost, life: 3,
       friendly: friendly, pierce: kind === 'referral' ? 3 : 0 });
   }
@@ -1682,19 +1713,35 @@
         if (e.ghost) {
           e.x += Math.sin(e.t * 1.4) * e.speed * dt;
           e.y = e.baseY + Math.sin(e.t * 2.2) * 26;
+        } else if (e.flyer) {
+          e.x += e.dir * e.speed * dt;
+          e.y = e.baseY + Math.sin(e.t * 2.8) * 30;
+          if (e.x < 20 || e.x > G.worldWidth - 60) e.dir *= -1;
+        } else if (e.type === 'screener') {
+          /* Phone-screen bots lurch forward in bursts, then pause to "check notes". */
+          var burst = Math.sin(e.t * 2.2) > 0.1;
+          if (burst) e.x += e.dir * e.speed * (1.4 + Math.sin(e.t * 7) * 0.2) * dt;
+          if (e.x < 20 || e.x > G.worldWidth - 60 || (e.x > 0 && blockedAhead(e))) e.dir *= -1;
         } else {
           e.x += e.dir * e.speed * dt;
           if (e.x < 20 || e.x > G.worldWidth - 60 || (e.x > 0 && blockedAhead(e))) e.dir *= -1;
         }
       }
-      if (e.cool <= 0 && Math.abs(e.x - p.x) < 420) {
-        e.cool = e.type === 'filter' ? 2.6 : e.type === 'ghost' ? 3.2 : 4;
+      if (e.cool <= 0 && Math.abs(e.x - p.x) < 460) {
+        e.cool = e.type === 'filter' ? 2.6 : e.type === 'ghost' ? 3.2 : e.type === 'screener' ? 2.4 : e.type === 'drone' ? 2.8 : 2.0;
         var dx = p.x - e.x;
         var dy = p.y - e.y;
         var len = Math.max(1, Math.hypot(dx, dy));
         if (e.type === 'filter') spawnShot('reject', e.x, e.y + 8, dx / len * 210, dy / len * 210, 1);
         else if (e.type === 'micromanager') spawnShot('sheet', e.x, e.y + 8, dx / len * 180, dy / len * 180 - 90, 1);
         else if (e.type === 'ghost') spawnShot('ghostmail', e.x, e.y + 10, dx / len * 150, 0, 1, true);
+        else if (e.type === 'screener') {
+          /* "Quick screen" laser: fast horizontal zap. */
+          spawnShot('scan', e.x, e.y + 12, (dx > 0 ? 1 : -1) * 320, 0, 1);
+        } else if (e.type === 'drone') {
+          /* Rejection drone drops a "per my last email" packet. */
+          spawnShot('email', e.x, e.y + 10, dx / len * 120, 90, 1);
+        }
       }
       if (overlap(p, e)) hurtPlayer(e.dmg, e.ghost, e.x + e.w / 2);
     }
@@ -2012,8 +2059,11 @@
     ctx.save();
     ctx.translate(Math.round(sx), Math.round(sy));
     drawBackground(pal);
+    ctx.save();
     ctx.translate(-Math.round(G.cameraX), 0);
+    drawProps(pal, true);
     drawPlatforms(pal);
+    drawProps(pal, false);
     drawPickups();
     drawEnemies();
     drawInternal();
@@ -2022,6 +2072,8 @@
     drawShots();
     drawParticles();
     drawPops();
+    ctx.restore();
+    drawForeground(pal);
     ctx.restore();
     drawHud(pal);
     if (G.message) drawMessage();
@@ -2050,6 +2102,16 @@
     grad.addColorStop(0, pal.sky[0]); grad.addColorStop(1, pal.sky[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
+    // Distant stars / office-window lights for depth.
+    ctx.fillStyle = '#fff';
+    for (var s = 0; s < 40; s++) {
+      var sx = ((s * 97) % W + (W - (cam * 0.03) % W)) % W;
+      var sy = (s * 53) % 180;
+      ctx.globalAlpha = 0.08 + (s % 5) * 0.03;
+      ctx.fillRect(sx, sy, (s % 3) === 0 ? 2 : 1, (s % 4) === 0 ? 2 : 1);
+    }
+    ctx.globalAlpha = 1;
+
     var moonX = 760 - cam * 0.06;
     ctx.fillStyle = pal.glow; ctx.globalAlpha = 0.16;
     ctx.beginPath(); ctx.arc(moonX, 90, 62, 0, Math.PI * 2); ctx.fill();
@@ -2057,6 +2119,7 @@
     ctx.beginPath(); ctx.arc(moonX, 90, 34, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
 
+    // Far skyline layer.
     ctx.fillStyle = pal.far;
     var off = (cam * 0.18) % 240;
     for (var i = -1; i < 6; i++) {
@@ -2064,13 +2127,33 @@
       ctx.fillRect(x + 20, 190, 110, 262);
       ctx.beginPath(); ctx.moveTo(x + 20, 190); ctx.lineTo(x + 75, 130); ctx.lineTo(x + 130, 190); ctx.fill();
       ctx.fillRect(x + 58, 240, 34, 52);
+      // lit windows
+      ctx.fillStyle = pal.glow; ctx.globalAlpha = 0.08;
+      for (var wy = 210; wy < 430; wy += 28) {
+        if (((i + 3) * 7 + wy) % 3 !== 0) ctx.fillRect(x + 34 + ((wy / 28) % 2) * 28, wy, 10, 12);
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = pal.far;
     }
+
+    // Mid parallax arches/pillars.
     ctx.strokeStyle = pal.edge; ctx.globalAlpha = 0.18; ctx.lineWidth = 2;
     for (var c = 0; c < 7; c++) {
       var cx = c * 150 - (cam * 0.5) % 150;
       ctx.beginPath(); ctx.moveTo(cx, GROUND); ctx.lineTo(cx, GROUND - 170); ctx.lineTo(cx + 46, GROUND - 210); ctx.lineTo(cx + 92, GROUND - 170); ctx.lineTo(cx + 92, GROUND); ctx.stroke();
+      // hanging cable/light
+      ctx.beginPath(); ctx.moveTo(cx + 46, GROUND - 210); ctx.lineTo(cx + 46, GROUND - 185); ctx.stroke();
+      ctx.fillStyle = pal.accent; ctx.globalAlpha = 0.12;
+      ctx.beginPath(); ctx.arc(cx + 46, GROUND - 182, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.18; ctx.strokeStyle = pal.edge;
     }
     ctx.globalAlpha = 1;
+
+    // Stage fog/haze band.
+    var fog = (G && STAGES[G.stage] && STAGES[G.stage].fog) || 'rgba(120,120,160,.04)';
+    var haze = ctx.createLinearGradient(0, H - 220, 0, H);
+    haze.addColorStop(0, 'rgba(0,0,0,0)');
+    haze.addColorStop(1, fog);
+    ctx.fillStyle = haze; ctx.fillRect(0, H - 240, W, 240);
 
     if (!settings.reducedMotion) {
       ctx.strokeStyle = pal.glow; ctx.globalAlpha = 0.1;
@@ -2079,6 +2162,14 @@
         var ry = (r * 131 + clock * 320) % H;
         ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 18); ctx.stroke();
       }
+      // subtle drifting motes
+      ctx.fillStyle = pal.accent; ctx.globalAlpha = 0.08;
+      for (var m = 0; m < 12; m++) {
+        var mx = ((m * 137) + clock * (8 + (m % 3) * 4) - cam * 0.2) % (W + 40);
+        if (mx < -20) mx += W + 40;
+        var my = 120 + ((m * 71) % 260) + Math.sin(clock * 0.8 + m) * 10;
+        ctx.fillRect(mx, my, 2, 2);
+      }
       ctx.globalAlpha = 1;
     }
   }
@@ -2086,32 +2177,66 @@
   function drawPlatforms(pal) {
     for (var i = 0; i < G.platforms.length; i++) {
       var p = G.platforms[i];
+      if (p.x + p.w < G.cameraX - 120 || p.x > G.cameraX + W + 120) continue;
+      // body
       ctx.fillStyle = pal.stone;
       ctx.fillRect(p.x, p.y + 4, p.w, p.h);
+      // top edge + highlight
       ctx.fillStyle = pal.edge;
       ctx.fillRect(p.x, p.y, p.w, 4);
+      ctx.fillStyle = 'rgba(255,255,255,.08)';
+      ctx.fillRect(p.x + 2, p.y + 1, Math.max(0, p.w - 4), 1);
       if (p.y < GROUND - 20) {
+        // floating platform underside details
         ctx.fillStyle = 'rgba(0,0,0,.35)';
         for (var b = 0; b < p.w; b += 24) ctx.fillRect(p.x + b + 4, p.y + 8, 16, 4);
+        ctx.fillStyle = 'rgba(0,0,0,.18)';
+        ctx.fillRect(p.x + 4, p.y + p.h - 6, p.w - 8, 3);
+        // little hanging bolts
+        ctx.fillStyle = pal.edge;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(p.x + 6, p.y + 14, 2, 2);
+        ctx.fillRect(p.x + p.w - 8, p.y + 14, 2, 2);
+        ctx.globalAlpha = 1;
       } else {
+        // ground texture
         ctx.fillStyle = 'rgba(0,0,0,.25)';
         for (var g = p.x % 64; g < p.x + p.w; g += 64) ctx.fillRect(g + 10, p.y + 18, 3, 42);
+        ctx.fillStyle = 'rgba(255,255,255,.04)';
+        for (var g2 = p.x % 96; g2 < p.x + p.w; g2 += 96) ctx.fillRect(g2 + 18, p.y + 30, 22, 2);
       }
     }
     var exitX = G.worldWidth - 90;
-    ctx.fillStyle = pal.accent; ctx.globalAlpha = 0.5 + Math.sin(G.time * 4) * 0.2;
-    ctx.fillRect(exitX, GROUND - 108, 6, 108);
+    // exit door/frame
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillRect(exitX - 16, GROUND - 112, 38, 112);
+    ctx.strokeStyle = pal.accent; ctx.globalAlpha = 0.5 + Math.sin(G.time * 4) * 0.2;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(exitX - 14, GROUND - 110, 34, 110);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pal.accent; ctx.globalAlpha = 0.18 + Math.sin(G.time * 4) * 0.08;
+    ctx.fillRect(exitX - 12, GROUND - 108, 30, 108);
     ctx.globalAlpha = 1;
     ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = pal.accent;
     ctx.fillText('EXIT', exitX + 3, GROUND - 118);
-    for (var i = 0; i < G.checkpoints.length; i++) {
-      var cx = G.checkpoints[i];
-      var reached = i < G.checkpointIndex;
+    for (var j = 0; j < G.checkpoints.length; j++) {
+      var cx = G.checkpoints[j];
+      var reached = j < G.checkpointIndex;
       ctx.fillStyle = reached ? '#6fd6d2' : 'rgba(217,164,65,.45)';
       ctx.fillRect(cx, GROUND - 74, 3, 74);
       ctx.fillRect(cx - 8, GROUND - 80, 20, 6);
+      // little flag
+      ctx.beginPath();
+      ctx.moveTo(cx + 3, GROUND - 78);
+      ctx.lineTo(cx + 22, GROUND - 70);
+      ctx.lineTo(cx + 3, GROUND - 62);
+      ctx.closePath();
+      ctx.fillStyle = reached ? 'rgba(111,214,210,.8)' : 'rgba(217,164,65,.55)';
+      ctx.fill();
       ctx.font = '8px ui-monospace, monospace'; ctx.textAlign = 'center';
-      ctx.fillText(reached ? 'CHECKPOINT' : 'RE-SUBMIT', cx + 2, GROUND - 84);
+      ctx.fillStyle = reached ? '#6fd6d2' : 'rgba(217,164,65,.7)';
+      ctx.fillText(reached ? 'CHECKPOINT' : 'RE-SUBMIT', cx + 2, GROUND - 88);
     }
   }
 
@@ -2144,22 +2269,124 @@
   function drawEnemies() {
     for (var i = 0; i < G.enemies.length; i++) {
       var e = G.enemies[i];
-      if (e.x < G.cameraX - 60 || e.x > G.cameraX + W + 60) continue;
+      if (e.x < G.cameraX - 80 || e.x > G.cameraX + W + 80) continue;
       ctx.save();
       ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
-      ctx.globalAlpha = e.ghost ? 0.6 : 1;
-      ctx.fillStyle = e.hitFlash > 0 ? '#fff' : e.color;
+      var bob = Math.sin(e.t * (e.flyer ? 4 : 2.5)) * (e.flyer ? 2 : 1);
+      ctx.translate(0, bob);
+      ctx.globalAlpha = e.ghost ? 0.62 : 1;
+      var base = e.hitFlash > 0 ? '#ffffff' : e.color;
+      ctx.fillStyle = base;
+
       if (e.type === 'filter') {
-        ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
-        ctx.fillStyle = '#0a0d18'; ctx.fillRect(-9, -12, 18, 5); ctx.fillRect(-9, -2, 14, 3);
+        // ATS scanner bot: boxy body, red scanner eye, little legs.
+        ctx.fillStyle = '#20283a'; ctx.fillRect(-e.w / 2, -e.h / 2 + 4, e.w, e.h - 4);
+        ctx.fillStyle = base; ctx.fillRect(-e.w / 2 + 2, -e.h / 2 + 6, e.w - 4, e.h - 10);
+        ctx.fillStyle = '#0a0d18'; ctx.fillRect(-9, -10, 18, 6);
+        ctx.fillStyle = '#ff6a88'; ctx.fillRect(-6, -8, 12, 2);
+        ctx.fillStyle = '#0a0d18'; ctx.fillRect(-10, 0, 20, 3);
+        // legs
+        ctx.fillStyle = '#20283a';
+        var step = Math.sin(e.t * 6) * 2;
+        ctx.fillRect(-8, e.h / 2 - 6 + step, 4, 6);
+        ctx.fillRect(4, e.h / 2 - 6 - step, 4, 6);
+        // antenna
+        ctx.strokeStyle = base; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -e.h / 2 + 4); ctx.lineTo(0, -e.h / 2 - 6); ctx.stroke();
+        ctx.fillStyle = '#ff6a88'; ctx.fillRect(-2, -e.h / 2 - 8, 4, 3);
+
       } else if (e.type === 'intern') {
-        ctx.beginPath(); ctx.moveTo(-e.w / 2, e.h / 2); ctx.lineTo(0, -e.h / 2); ctx.lineTo(e.w / 2, e.h / 2); ctx.fill();
-      } else {
+        // Eager intern: small hoodie-ish silhouette, running pose.
+        var run = Math.sin(e.t * 10) * 3;
+        ctx.fillStyle = base;
+        ctx.beginPath(); ctx.moveTo(-e.w / 2, e.h / 2); ctx.lineTo(0, -e.h / 2 + 6); ctx.lineTo(e.w / 2, e.h / 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#efe9d9'; ctx.fillRect(-5, -e.h / 2, 10, 9); // head
+        ctx.fillStyle = '#1b1220'; ctx.fillRect(-2, -e.h / 2 + 3, 2, 2); // eye
+        // legs
+        ctx.strokeStyle = base; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(-6 - run, e.h / 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(3, 6); ctx.lineTo(6 + run, e.h / 2); ctx.stroke();
+        // badge
+        ctx.fillStyle = '#d9a441'; ctx.fillRect(2, -2, 4, 5);
+
+      } else if (e.type === 'ghost') {
+        // Ghost email: floaty sheet with tail.
+        ctx.fillStyle = base;
         ctx.beginPath(); ctx.arc(0, -4, e.w / 2, Math.PI, 0);
-        ctx.lineTo(e.w / 2, e.h / 2); ctx.lineTo(e.w / 4, e.h / 2 - 8); ctx.lineTo(0, e.h / 2);
-        ctx.lineTo(-e.w / 4, e.h / 2 - 8); ctx.lineTo(-e.w / 2, e.h / 2); ctx.fill();
+        ctx.lineTo(e.w / 2, e.h / 2);
+        ctx.lineTo(e.w / 4, e.h / 2 - 8); ctx.lineTo(0, e.h / 2);
+        ctx.lineTo(-e.w / 4, e.h / 2 - 8); ctx.lineTo(-e.w / 2, e.h / 2); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#0b0714'; ctx.fillRect(-7, -8, 4, 4); ctx.fillRect(3, -8, 4, 4);
+        // envelope mark
+        ctx.strokeStyle = '#0b0714'; ctx.lineWidth = 1;
+        ctx.strokeRect(-6, 2, 12, 8);
+        ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(0, 7); ctx.lineTo(6, 2); ctx.stroke();
+
+      } else if (e.type === 'micromanager') {
+        // Micromanager: tall clipboard goblin with big eye.
+        ctx.fillStyle = base;
+        ctx.fillRect(-e.w / 2 + 2, -e.h / 2 + 10, e.w - 4, e.h - 10);
+        ctx.fillStyle = '#f2d7b0'; ctx.fillRect(-7, -e.h / 2, 14, 12); // face
+        ctx.fillStyle = '#1b1220'; ctx.fillRect(-3, -e.h / 2 + 4, 6, 3); // unblinking eye
+        ctx.fillStyle = '#fff'; ctx.fillRect(-1, -e.h / 2 + 4, 2, 2);
+        // clipboard
+        ctx.fillStyle = '#cfa86a'; ctx.fillRect(e.w / 2 - 6, -4, 10, 14);
+        ctx.fillStyle = '#efe9d9'; ctx.fillRect(e.w / 2 - 4, -2, 6, 10);
+        ctx.strokeStyle = '#c44a63'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(e.w / 2 - 3, 1); ctx.lineTo(e.w / 2 + 1, 1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(e.w / 2 - 3, 4); ctx.lineTo(e.w / 2 + 1, 4); ctx.stroke();
+        // legs
+        var ms = Math.sin(e.t * 5) * 2;
+        ctx.fillStyle = '#3a2a22'; ctx.fillRect(-8, e.h / 2 - 6 + ms, 4, 6); ctx.fillRect(4, e.h / 2 - 6 - ms, 4, 6);
+
+      } else if (e.type === 'screener') {
+        // Phone screener: headset bot.
+        ctx.fillStyle = '#2a3348'; ctx.fillRect(-e.w / 2 + 1, -e.h / 2 + 10, e.w - 2, e.h - 12);
+        ctx.fillStyle = base; ctx.fillRect(-e.w / 2 + 3, -e.h / 2 + 12, e.w - 6, e.h - 18);
+        ctx.fillStyle = '#d8dde8'; ctx.fillRect(-7, -e.h / 2, 14, 12); // head
+        // headset
+        ctx.strokeStyle = '#7a8498'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -e.h / 2 + 5, 10, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#7a8498'; ctx.fillRect(-12, -e.h / 2 + 3, 3, 8); ctx.fillRect(9, -e.h / 2 + 3, 3, 8);
+        ctx.fillStyle = '#1b1220'; ctx.fillRect(-4, -e.h / 2 + 5, 2, 2); ctx.fillRect(2, -e.h / 2 + 5, 2, 2);
+        // mic arm
+        ctx.strokeStyle = '#7a8498'; ctx.beginPath(); ctx.moveTo(9, -e.h / 2 + 10); ctx.lineTo(4, -e.h / 2 + 14); ctx.stroke();
+        // phone screen glow
+        ctx.fillStyle = 'rgba(111,214,210,.25)'; ctx.fillRect(-8, -2, 16, 10);
+
+      } else if (e.type === 'drone') {
+        // Rejection drone: hovering mail bot.
+        ctx.fillStyle = base;
+        ctx.beginPath(); ctx.ellipse(0, 0, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1b1220'; ctx.fillRect(-8, -3, 16, 6);
+        ctx.fillStyle = '#ff7b95'; ctx.globalAlpha = 0.9; ctx.fillRect(-5, -1, 10, 2); ctx.globalAlpha = e.ghost ? 0.62 : 1;
+        // rotors
+        ctx.strokeStyle = '#d6d9e4'; ctx.lineWidth = 1.5;
+        var rot = Math.sin(e.t * 24) * 10;
+        ctx.beginPath(); ctx.moveTo(-e.w / 2 - 8, -e.h / 2 - 2); ctx.lineTo(-e.w / 2 + 8, -e.h / 2 - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(e.w / 2 - 8, -e.h / 2 - 2); ctx.lineTo(e.w / 2 + 8, -e.h / 2 - 2); ctx.stroke();
+        ctx.fillStyle = '#d6d9e4';
+        ctx.fillRect(-e.w / 2 - rot * 0.2, -e.h / 2 - 3, 3, 2);
+        ctx.fillRect(e.w / 2 + rot * 0.2 - 3, -e.h / 2 - 3, 3, 2);
+        // dangling mail
+        ctx.fillStyle = '#efe9d9'; ctx.fillRect(-5, e.h / 2 - 1, 10, 7);
+        ctx.strokeStyle = '#c44a63'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-5, e.h / 2 - 1); ctx.lineTo(0, e.h / 2 + 3); ctx.lineTo(5, e.h / 2 - 1); ctx.stroke();
+
+      } else {
+        // Fallback generic.
+        ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
       }
+
+      // Tiny HP pips for tougher enemies (non-one-shot feel).
+      if (e.maxHp > 8 && e.hp > 0) {
+        var pips = Math.max(1, Math.ceil(e.maxHp / 6));
+        var filled = Math.max(0, Math.ceil(e.hp / 6));
+        for (var pi = 0; pi < pips; pi++) {
+          ctx.fillStyle = pi < filled ? '#d9a441' : 'rgba(0,0,0,.35)';
+          ctx.fillRect(-pips * 3 + pi * 6, -e.h / 2 - 9, 4, 3);
+        }
+      }
+
       ctx.restore();
       ctx.globalAlpha = 1;
     }
@@ -2229,9 +2456,185 @@
   function drawShots() {
     for (var i = 0; i < G.shots.length; i++) {
       var s = G.shots[i];
-      var shotColor = { referral: '#d9a441', reference: '#6fd6d2', cover: '#efe9d9' }[s.kind];
-    ctx.fillStyle = shotColor || (s.ghost ? '#c58cff' : '#8fb6ff');
-      ctx.fillRect(s.x, s.y, s.w, s.h);
+      var friendlyColor = { referral: '#d9a441', reference: '#6fd6d2', cover: '#efe9d9' }[s.kind];
+      ctx.save();
+      if (friendlyColor) {
+        ctx.fillStyle = friendlyColor;
+        if (s.kind === 'reference') {
+          ctx.beginPath(); ctx.arc(s.x + s.w / 2, s.y + s.h / 2, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = friendlyColor; ctx.globalAlpha = 0.4; ctx.strokeRect(s.x - 2, s.y - 2, s.w + 4, s.h + 4);
+        } else if (s.kind === 'referral') {
+          ctx.fillRect(s.x, s.y + 2, s.w + 6, s.h - 4);
+          ctx.fillStyle = '#fff3bf'; ctx.fillRect(s.x + s.w + 2, s.y + 3, 3, s.h - 6);
+        } else {
+          ctx.fillRect(s.x, s.y, s.w, s.h);
+          ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(s.x + 2, s.y + 3, s.w - 4, 2);
+        }
+      } else if (s.kind === 'ghostmail') {
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = '#c58cff';
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.strokeStyle = '#4b1f61'; ctx.lineWidth = 1;
+        ctx.strokeRect(s.x, s.y, s.w, s.h);
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + s.w / 2, s.y + s.h / 2); ctx.lineTo(s.x + s.w, s.y); ctx.stroke();
+      } else if (s.kind === 'scan') {
+        ctx.fillStyle = '#8ef0ff';
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.5;
+        ctx.fillRect(s.x + 2, s.y + 1, s.w - 4, 1);
+      } else if (s.kind === 'email') {
+        ctx.fillStyle = '#efe9d9';
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.strokeStyle = '#c44a63'; ctx.lineWidth = 1;
+        ctx.strokeRect(s.x, s.y, s.w, s.h);
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + s.w / 2, s.y + s.h / 2); ctx.lineTo(s.x + s.w, s.y); ctx.stroke();
+      } else if (s.kind === 'sheet') {
+        ctx.fillStyle = '#f2ead8';
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = '#c4b89a';
+        ctx.fillRect(s.x + 3, s.y + 3, s.w - 6, 1);
+        ctx.fillRect(s.x + 3, s.y + 6, s.w - 8, 1);
+      } else {
+        ctx.fillStyle = s.ghost ? '#c58cff' : '#8fb6ff';
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawProps(pal, backLayer) {
+    if (!G.props) return;
+    for (var i = 0; i < G.props.length; i++) {
+      var p = G.props[i];
+      var isBack = !!p.back;
+      if (isBack !== backLayer) continue;
+      if (p.x < G.cameraX - 120 || p.x > G.cameraX + W + 120) continue;
+      ctx.save();
+      ctx.globalAlpha = isBack ? 0.35 : 0.75;
+      var x = p.x, y = p.y;
+      switch (p.kind) {
+        case 'desk':
+          ctx.fillStyle = '#3a2a1e';
+          ctx.fillRect(x, y - 18, 34, 4);
+          ctx.fillRect(x + 2, y - 14, 3, 14);
+          ctx.fillRect(x + 29, y - 14, 3, 14);
+          ctx.fillStyle = pal.edge; ctx.fillRect(x + 6, y - 28, 14, 10);
+          ctx.fillStyle = '#10131b'; ctx.fillRect(x + 7, y - 27, 12, 8);
+          break;
+        case 'scanner':
+          ctx.fillStyle = '#5a6275';
+          ctx.fillRect(x, y - 24, 26, 20);
+          ctx.fillStyle = pal.accent; ctx.globalAlpha = (isBack ? 0.2 : 0.55) + Math.sin(G.time * 4 + x) * 0.1;
+          ctx.fillRect(x + 3, y - 16, 20, 3);
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          ctx.fillStyle = '#2b2f3a'; ctx.fillRect(x + 4, y - 6, 18, 4);
+          break;
+        case 'plant':
+          ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x + 8, y - 10, 10, 10);
+          ctx.fillStyle = '#3f8a5a';
+          ctx.beginPath(); ctx.arc(x + 13, y - 18, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + 7, y - 14, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + 19, y - 14, 5, 0, Math.PI * 2); ctx.fill();
+          break;
+        case 'tomb':
+          ctx.fillStyle = '#5b6272';
+          ctx.fillRect(x + 2, y - 28, 20, 28);
+          ctx.beginPath(); ctx.arc(x + 12, y - 28, 10, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#2b2f39'; ctx.fillRect(x + 9, y - 22, 6, 2); ctx.fillRect(x + 11, y - 24, 2, 8);
+          break;
+        case 'candle':
+          ctx.fillStyle = '#d8d0bf'; ctx.fillRect(x + 10, y - 18, 6, 18);
+          ctx.fillStyle = '#ffcf70'; ctx.globalAlpha = (isBack ? 0.25 : 0.7);
+          ctx.beginPath(); ctx.arc(x + 13, y - 24 + Math.sin(G.time * 8 + x) * 1.5, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = isBack ? 0.12 : 0.2;
+          ctx.beginPath(); ctx.arc(x + 13, y - 24, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          break;
+        case 'cobweb':
+          ctx.strokeStyle = 'rgba(230,230,255,.5)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(x + 30, y - 10); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + 30, y - 40); ctx.lineTo(x, y - 10); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + 15, y - 40); ctx.lineTo(x + 15, y - 10); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x + 15, y - 10, 16, Math.PI, 0); ctx.stroke();
+          break;
+        case 'chair':
+          ctx.fillStyle = '#3f4658';
+          ctx.fillRect(x + 4, y - 28, 18, 4); ctx.fillRect(x + 4, y - 28, 4, 16);
+          ctx.fillRect(x + 4, y - 14, 18, 4);
+          ctx.fillRect(x + 5, y - 10, 3, 10); ctx.fillRect(x + 18, y - 10, 3, 10);
+          break;
+        case 'screen':
+          ctx.fillStyle = '#2b3142'; ctx.fillRect(x + 2, y - 34, 30, 22);
+          ctx.fillStyle = '#0b1018'; ctx.fillRect(x + 4, y - 32, 26, 16);
+          ctx.fillStyle = pal.accent; ctx.globalAlpha = (isBack ? 0.15 : 0.45);
+          ctx.fillRect(x + 7, y - 28, 12, 2); ctx.fillRect(x + 7, y - 23, 18, 2);
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          ctx.fillStyle = '#596070'; ctx.fillRect(x + 15, y - 12, 4, 8); ctx.fillRect(x + 9, y - 4, 16, 3);
+          break;
+        case 'laptop':
+          ctx.fillStyle = '#7a8498'; ctx.fillRect(x + 2, y - 6, 28, 4);
+          ctx.fillRect(x + 6, y - 24, 20, 16);
+          ctx.fillStyle = '#111827'; ctx.fillRect(x + 8, y - 22, 16, 12);
+          ctx.fillStyle = pal.accent; ctx.globalAlpha = isBack ? 0.15 : 0.35;
+          ctx.fillRect(x + 10, y - 19, 8, 2);
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          break;
+        case 'papers':
+          ctx.fillStyle = '#e8e1cf';
+          ctx.fillRect(x + 4, y - 4, 18, 3); ctx.fillRect(x + 6, y - 8, 18, 3); ctx.fillRect(x + 2, y - 12, 18, 3);
+          ctx.fillStyle = '#c44a63'; ctx.globalAlpha = 0.6; ctx.fillRect(x + 9, y - 10, 6, 1);
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          break;
+        case 'coffee':
+          ctx.fillStyle = '#d7d2c8'; ctx.fillRect(x + 8, y - 14, 10, 12);
+          ctx.strokeStyle = '#d7d2c8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + 20, y - 9, 3, -Math.PI/2, Math.PI/2); ctx.stroke();
+          ctx.fillStyle = '#d9a441'; ctx.globalAlpha = 0.3;
+          ctx.beginPath(); ctx.moveTo(x + 11, y - 16); ctx.lineTo(x + 9, y - 22); ctx.moveTo(x + 15, y - 16); ctx.lineTo(x + 17, y - 22); ctx.stroke();
+          ctx.globalAlpha = isBack ? 0.35 : 0.75;
+          break;
+        case 'banner':
+          ctx.fillStyle = '#6f2334'; ctx.fillRect(x + 8, y - 70, 20, 42);
+          ctx.fillStyle = '#d9a441'; ctx.fillRect(x + 8, y - 70, 20, 3);
+          ctx.fillRect(x + 16, y - 62, 4, 16);
+          ctx.strokeStyle = '#8c8f99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 18, y - 70); ctx.lineTo(x + 18, y); ctx.stroke();
+          break;
+        case 'throne':
+          ctx.fillStyle = '#4a1a28'; ctx.fillRect(x - 4, y - 44, 34, 44);
+          ctx.fillRect(x, y - 62, 26, 20);
+          ctx.fillStyle = '#d9a441'; ctx.fillRect(x + 10, y - 56, 6, 10);
+          break;
+        case 'chains':
+          ctx.strokeStyle = '#8a8f9a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x + 8, y - 70); ctx.lineTo(x + 8, y - 10); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + 20, y - 70); ctx.lineTo(x + 20, y - 20); ctx.stroke();
+          for (var cy = y - 60; cy < y - 10; cy += 10) { ctx.strokeRect(x + 5, cy, 6, 8); }
+          break;
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawForeground(pal) {
+    // Subtle vignette/ground fog in screen space for depth.
+    var vg = ctx.createRadialGradient(W * 0.5, H * 0.35, 120, W * 0.5, H * 0.5, 620);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+    var mist = ctx.createLinearGradient(0, H - 90, 0, H);
+    mist.addColorStop(0, 'rgba(0,0,0,0)');
+    mist.addColorStop(1, (G && STAGES[G.stage] && STAGES[G.stage].fog) ? STAGES[G.stage].fog.replace(/[\d.]+\)$/, '0.16)') : 'rgba(60,60,90,0.12)');
+    ctx.fillStyle = mist; ctx.fillRect(0, H - 100, W, 100);
+
+    // Stage label watermark (very subtle).
+    if (G && G.time < 3.5) {
+      ctx.globalAlpha = C.clamp(0.18 - G.time * 0.04, 0, 0.18);
+      ctx.fillStyle = pal.edge;
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(G.stage + 1), W - 24, H - 24);
+      ctx.globalAlpha = 1;
     }
   }
 
