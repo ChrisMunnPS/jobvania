@@ -253,3 +253,6 @@ python3 bin/smoke          # needs Chromium (CHROMIUM=/path/to/browser)
 
 MIT — see [LICENSE](LICENSE). Built as a portfolio piece during a job hunt;
 satire aimed upward, never sideways.
+## v1.6.0 campaign additions
+
+Medium and Hard add new routes. Bosses speak during fights, and the Hard finale leads to a playable unpaid internship.
