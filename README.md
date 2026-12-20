@@ -203,9 +203,11 @@ straightforward. Do not treat a meme-game leaderboard as a security boundary.
 Semantic versioning, `v1.0.0` at launch, `v1.1.0` for the controller and mode
 update, `v1.2.0` for the rejection archive and checkpoint revision, `v1.2.1`
 for the input and submission fixes, `v1.3.0` for game feel, boss tells and
-sharing, `v1.3.1` for immediate display-name saving. Notable changes are
+sharing, `v1.3.1` for immediate display-name saving, and `v1.5.2` for campaign
+difficulty progression and scorecard layout improvements, and `v1.6.0` for
+distinct routes, boss dialogue and the playable internship. Notable changes are
 recorded in [CHANGELOG.md](CHANGELOG.md) using Keep a Changelog, and each
-release is tagged (`git tag -a v1.3.1 -m "Jobvania v1.3.1"`). The in-game footer
+release is tagged (for example, `git tag -a v1.6.0 -m "Jobvania v1.6.0"`). The in-game footer
 shows the running version.
 
 ## Development
