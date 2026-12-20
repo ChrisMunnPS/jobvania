@@ -4,6 +4,20 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.7.0 - 2026-12-20
+
+### Added
+
+- Choose Records Corridor, Networking Stairs or Ghost Listing Passage between
+  campaign circles. Each route has different platforms, enemies or rewards.
+- Seeded comedy encounters offer optional responses and gameplay bonuses.
+- Adaptive offline music changes with the circle, route, boss fights and
+  internship. Music can be disabled in Settings.
+
+### Changed
+
+- Campaign saves retain the chosen route and resolved encounters.
+
 ## v1.6.0 - 2026-12-20
 
 ### Added
