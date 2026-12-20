@@ -66,6 +66,29 @@
     hard:   { label: 'HARD',   enemyHp: 1.8, enemyDmg: 2, enemySpeed: 1.22, bossHp: 1.6 }
   };
 
+  var ROUTES = {
+    archive: { name: 'Records Corridor', description: 'Stepped ledges and a free coffee cache. A quieter walk.' },
+    network: { name: 'Networking Stairs', description: 'Extra gatekeepers guard a recruiter boost. More action, more rewards.' },
+    ghost: { name: 'Ghost Listing Passage', description: 'High ledges and ghost patrols lead to a shield cache.' }
+  };
+  var ENCOUNTERS = [
+    { title: 'Salary Negotiation', text: 'Finance has approved a salary band. Unfortunately it is a brass band playing in the next room.',
+      choices: [['Request a coffee break', 'coffee'], ['Ask for the budget in writing', 'clout']] },
+    { title: 'Calendar Invitation', text: 'A meeting about reducing meetings has been booked for three hours.',
+      choices: [['Accept the short version', 'shield'], ['Decline and leave early', 'speed']] },
+    { title: 'LinkedOut Message', text: 'A recruiter offers to endorse your ability to click Endorse.',
+      choices: [['Ask for a useful introduction', 'clout'], ['Take the complimentary coffee', 'coffee']] },
+    { title: 'Culture Survey', text: 'The anonymous survey asks for your name, manager and preferred emergency contact.',
+      choices: [['Submit a detailed response', 'kudos'], ['Take the survey shield', 'shield']] }
+  ];
+
+  function encounterPlan(seed, stage) {
+    if (stage >= 4) return null;
+    var random = C.makeRng((seed + (stage + 1) * 104729) >>> 0);
+    if (random() > 0.8) return null;
+    return { index: Math.floor(random() * ENCOUNTERS.length), fraction: 0.29 + random() * 0.12 };
+  }
+
   var BOSS_DIALOGUE = {
     shredder: ['Your CV needs a human touch. I am a machine.', 'We require a more keyword-rich scream.'],
     wraith: ['We will be in touch. Eventually.', 'Your follow-up email has been received by the void.'],
@@ -290,6 +313,7 @@
   var pendingDifficulty = readCampaignLevel();
   var campaignMessageIndex = -1;
   var audio = null;
+  var music = { context: null, bus: null, next: 0, step: 0, theme: '', active: false };
   var G = null;
   var lastFrame = 0;
   var accum = 0;
@@ -297,13 +321,13 @@
   function announce(text) { live.textContent = text; }
 
   function loadSettings() {
-    try { return C.normalizeSettings(localStorage.getItem(C.STORAGE.settings)) || defaultSettings(); }
+    try { return Object.assign({}, C.normalizeSettings(localStorage.getItem(C.STORAGE.settings)) || defaultSettings()); }
     catch (err) { return defaultSettings(); }
   }
   function defaultSettings() {
     return { schema: C.SAVE_SCHEMA, muted: false, reducedMotion: false,
       highContrast: false, rumble: true, gamepadPrompts: true, name: 'ANON',
-      linkedOutUnread: 0 };
+      linkedOutUnread: 0, music: true };
   }
   function saveSettings() {
     try { localStorage.setItem(C.STORAGE.settings, JSON.stringify(settings)); } catch (err) { /* storage may be blocked */ }
@@ -348,6 +372,64 @@
       osc.connect(gain); gain.connect(audio.destination);
       osc.start(); osc.stop(audio.currentTime + (duration || 0.08));
     } catch (err) { audio = null; }
+  }
+
+  /* A small, offline synthesizer. Schedule a short horizon so changes in
+   * combat or route can alter the arrangement without a long audio backlog. */
+  var MUSIC_THEMES = [
+    { root: 50, melody: [0, 7, 12, 10, 7, 3, 5, 7], bpm: 94 },
+    { root: 48, melody: [0, 3, 7, 10, 12, 10, 7, 3], bpm: 88 },
+    { root: 53, melody: [0, 5, 7, 12, 10, 7, 5, 3], bpm: 100 },
+    { root: 45, melody: [0, 7, 10, 12, 15, 12, 10, 7], bpm: 104 },
+    { root: 47, melody: [0, 3, 7, 11, 12, 11, 7, 3], bpm: 108 }
+  ];
+  function noteFrequency(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+  function musicNote(bus, midi, at, duration, type, volume) {
+    var osc = audio.createOscillator(), amp = audio.createGain();
+    osc.type = type; osc.frequency.value = noteFrequency(midi);
+    amp.gain.setValueAtTime(0.0001, at);
+    amp.gain.exponentialRampToValueAtTime(volume, at + 0.018);
+    amp.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    osc.connect(amp); amp.connect(bus);
+    osc.start(at); osc.stop(at + duration + 0.02);
+    osc.onended = function () { osc.disconnect(); amp.disconnect(); };
+  }
+  function updateMusic() {
+    if (!audio) return;
+    try {
+      if (music.context !== audio) {
+        music.context = audio; music.bus = audio.createGain();
+        music.bus.gain.value = 0; music.bus.connect(audio.destination);
+        music.next = 0; music.step = 0; music.theme = ''; music.active = false;
+      }
+      var now = audio.currentTime;
+      var active = G && G.screen === 'playing' && overlay.hidden && settings.music && !settings.muted && audio.state === 'running';
+      if (Boolean(active) !== music.active) {
+        music.active = Boolean(active);
+        music.bus.gain.setTargetAtTime(active ? 0.28 : 0, now, 0.035);
+      }
+      if (!active) { music.next = 0; music.theme = ''; return; }
+      var boss = !!(G.boss && !G.boss.dead);
+      var theme = G.epilogue ? 'intern' : boss ? 'boss' : G.stage + ':' + G.route;
+      if (music.theme !== theme || music.next < now) {
+        music.theme = theme; music.next = now + 0.04; music.step = 0;
+      }
+      var tune = MUSIC_THEMES[G.stage] || MUSIC_THEMES[0];
+      var bpm = G.epilogue ? 76 : boss ? 138 : tune.bpm + (G.route === 'network' ? 10 : 0);
+      var beat = 30 / bpm;
+      while (music.next < now + 0.12) {
+        var step = music.step % 8, at = music.next;
+        if (G.epilogue) {
+          if (step % 4 === 0) musicNote(music.bus, tune.root + 12 + (step ? 7 : 0), at, beat * 2.8, 'sine', 0.07);
+          if (step % 2 === 0) musicNote(music.bus, tune.root + 24 + tune.melody[step], at, beat * 1.5, 'sine', 0.035);
+        } else {
+          if (step % 2 === 0) musicNote(music.bus, tune.root + (step === 4 ? 7 : 0), at, beat * 1.7, 'triangle', 0.1);
+          if (boss || step % 2 === 1) musicNote(music.bus, tune.root + 12 + tune.melody[step], at, beat * 0.8, 'sine', 0.055);
+          if (boss || G.route === 'network') musicNote(music.bus, tune.root + 36 + (step % 2 ? 3 : 0), at, beat * 0.35, 'triangle', 0.018);
+        }
+        music.next += beat; music.step++;
+      }
+    } catch (err) { /* Audio is optional on browsers without Web Audio support. */ }
   }
 
   function rumble(strength, duration) {
@@ -400,6 +482,7 @@
       relics: p.relics, weapon: p.weapon, coffee: p.coffee,
       seed: G.seed, offerSeen: G.ending === 'offer',
       mode: G.mode, day: G.day, difficulty: G.difficulty, checkpointX: Math.round(G.checkpointX),
+      route: G.route, encounterSeen: G.encounterSeen,
       bestCombo: G.maxCombo
     };
     try { localStorage.setItem(C.STORAGE.save, JSON.stringify(save)); } catch (err) { /* ignore */ }
@@ -433,6 +516,7 @@
       submitState: 'idle', board: 'streak', localBoard: readBoard(), statusIndex: 0,
       leaderboardNote: '', hitStop: 0, localRank: 0, serverRank: 0,
       rejectionIndex: -1,
+      route: save ? save.route : 'main', encounterSeen: save ? save.encounterSeen : false,
       mode: save ? save.mode : pendingMode,
       day: save && save.day ? save.day : C.utcDay(Date.now()),
       checkpointX: save ? save.checkpointX : 72,
@@ -517,6 +601,7 @@
     G.recruiterBoosted = false;
     var stage = STAGES[index];
     G.worldWidth = stage.len;
+    G.encounter = G.mode === 'classic' ? encounterPlan(G.seed, index) : null;
     G.platforms = [];
     var pits = [];
     if (G.difficulty !== 'normal' && index < 4) {
@@ -565,11 +650,32 @@
       G.platforms.push({ x: stage.len - 670, y: GROUND - 82, w: 94, h: 14 });
       if (G.difficulty === 'hard') G.platforms.push({ x: stage.len - 340, y: GROUND - 166, w: 104, h: 14 });
     }
+    if (G.mode === 'classic' && G.route === 'archive') {
+      for (var ax = 0.22; ax < 0.65; ax += 0.14) {
+        G.platforms.push({ x: Math.floor(stage.len * ax), y: GROUND - 90, w: 145, h: 14 });
+      }
+      G.pickups.push({ kind: 'coffee', x: Math.floor(stage.len * 0.48), y: GROUND - 24, t: 0 });
+    } else if (G.mode === 'classic' && G.route === 'network') {
+      for (var nx = 0.26; nx < 0.65; nx += 0.12) {
+        spawnEnemy(index % 2 ? 'drone' : 'micromanager', Math.floor(stage.len * nx), GROUND - 44);
+      }
+      var boost = RECRUITER_POWERUPS[0];
+      G.pickups.push({ kind: 'boost', boost: boost.id, name: boost.name, msg: boost.msg,
+        color: boost.color, x: Math.floor(stage.len * 0.58), y: GROUND - 54, w: 28, h: 28, t: 0 });
+    } else if (G.mode === 'classic' && G.route === 'ghost') {
+      for (var gx = 0.23; gx < 0.64; gx += 0.11) {
+        G.platforms.push({ x: Math.floor(stage.len * gx), y: GROUND - 154, w: 120, h: 14 });
+        spawnEnemy('ghost', Math.floor(stage.len * gx) + 32, GROUND - 195);
+      }
+      var shield = RECRUITER_POWERUPS.filter(function (p) { return p.id === 'shield'; })[0];
+      if (shield) G.pickups.push({ kind: 'boost', boost: shield.id, name: shield.name, msg: shield.msg,
+        color: shield.color, x: Math.floor(stage.len * 0.58), y: GROUND - 178, w: 28, h: 28, t: 0 });
+    }
     G.checkpointIndex = 0;
     if (G.checkpointX < 72 || G.checkpointX > G.worldWidth - 100) G.checkpointX = 72;
     G.player.x = G.checkpointX; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
     G.cameraX = C.clamp(G.player.x - W * 0.42, 0, Math.max(0, G.worldWidth - W));
-    showMessage(stage.name, stage.sub, 2.6);
+    showMessage(stage.name, stage.sub + (ROUTES[G.route] ? ' · ' + ROUTES[G.route].name : ''), 2.6);
     writeSave();
   }
 
@@ -789,7 +895,8 @@
 
   function menuBack() {
     if (overlay.hidden) return;
-    if (overlayKind === 'linkedout') showOverlay(linkedOutReturn);
+    if (overlayKind === 'encounter') resolveEncounter(-1);
+    else if (overlayKind === 'linkedout') showOverlay(linkedOutReturn);
     else if (overlayKind === 'controls' || overlayKind === 'settings' || overlayKind === 'leaderboard') showOverlay(G && G.screen === 'paused' ? 'pause' : 'title');
     else if (overlayKind === 'pause') togglePause();
     rumble(0.2, 40);
@@ -913,7 +1020,8 @@
   }
 
   function handleEnter() {
-    if (!G || G.screen === 'title') startRun(false);
+    if (!G || G.screen === 'title') startCampaignRun(readCampaignLevel());
+    else if (G.screen === 'route' || G.screen === 'encounter') clickFocused();
     else if (G.screen === 'dead') restartFromCheckpoint();
     else if (G.screen === 'campaign') startCampaignRun(G.campaign ? G.campaign.next : 'medium');
     else if (G.screen === 'won') {
@@ -1172,6 +1280,12 @@
     if (p.y > H + 80) { p.will = 0; die(); }
 
     G.cameraX = C.clamp(p.x - W * 0.42, 0, Math.max(0, G.worldWidth - W));
+    if (G.encounter && !G.encounterSeen && p.x >= G.worldWidth * G.encounter.fraction) {
+      G.screen = 'encounter';
+      showOverlay('encounter');
+      announce('A hiring encounter is waiting for your response.');
+      return;
+    }
     G.streak = Math.floor(Math.max(0, G.elapsedMs - G.lastGhostAt) / 1000);
     G.bestStreak = Math.max(G.bestStreak, G.streak);
     if (G.comboTimer > 0) {
@@ -1517,13 +1631,42 @@
     }
   }
 
-  function advanceStage() {
+  function advanceStage(route) {
+    if (G.mode === 'classic' && G.stage < STAGES.length - 1 && !ROUTES[route]) {
+      G.screen = 'route';
+      showOverlay('route');
+      return;
+    }
+    if (ROUTES[route]) {
+      G.route = route;
+      G.encounterSeen = false;
+      G.screen = 'playing';
+      hideOverlay();
+    }
     logEvent('stage'); addKudos(500);
     if (G.stage >= STAGES.length - 1) { finishRun(G.ending || 'offer'); return; }
     G.player.will = G.player.maxWill;
     G.checkpointX = 72;
     loadStage(G.stage + 1);
     beep(520, 0.22, 'triangle', 0.05);
+  }
+
+  function resolveEncounter(choice) {
+    if (!G || G.screen !== 'encounter' || !G.encounter) return;
+    var event = ENCOUNTERS[G.encounter.index];
+    var reward = choice >= 0 && event.choices[choice] ? event.choices[choice][1] : '';
+    var p = G.player;
+    if (reward === 'coffee') { p.will = Math.min(p.maxWill, p.will + 2); p.coffee = Math.min(9, p.coffee + 1); }
+    else if (reward === 'clout') p.clout = Math.min(p.maxClout, p.clout + 4);
+    else if (reward === 'shield') p.shield = Math.max(p.shield, 6);
+    else if (reward === 'speed') G.speedBoost = Math.max(G.speedBoost, 8);
+    else if (reward === 'kudos') addKudos(100);
+    G.encounterSeen = true;
+    G.screen = 'playing';
+    writeSave();
+    hideOverlay();
+    showMessage(reward ? 'ENCOUNTER RESOLVED' : 'INVITATION DECLINED',
+      reward ? 'Your response has been recorded. Enjoy the benefit.' : 'Your calendar remains suspiciously full.', 4);
   }
 
   function die() {
@@ -1615,6 +1758,7 @@
     ctx.save();
     ctx.translate(-Math.round(G.cameraX), 0);
     drawProps(pal, true);
+    drawEncounterMarker();
     drawPlatforms(pal);
     drawProps(pal, false);
     drawPickups();
@@ -1646,6 +1790,17 @@
     ctx.font = '11px ui-monospace, monospace';
     ctx.fillStyle = '#d9a441';
     ctx.fillText('SYMPHONY OF REJECTION', W / 2, 258);
+  }
+
+  function drawEncounterMarker() {
+    if (!G.encounter || G.encounterSeen) return;
+    var x = G.worldWidth * G.encounter.fraction;
+    ctx.save();
+    ctx.fillStyle = '#55401d'; ctx.fillRect(x - 3, GROUND - 58, 6, 58);
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(x - 17, GROUND - 65, 34, 28);
+    ctx.fillStyle = '#100c18'; ctx.font = 'bold 20px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('?', x, GROUND - 44);
+    ctx.restore();
   }
 
   function drawBackground(pal) {
@@ -2617,6 +2772,8 @@
     else if (kind === 'dead') renderDead();
     else if (kind === 'won') renderWon();
     else if (kind === 'campaign') renderCampaign();
+    else if (kind === 'route') renderRoute();
+    else if (kind === 'encounter') renderEncounter();
     else if (kind === 'leaderboard') renderLeaderboard(G ? G.board : 'streak');
     var first = menuButtons()[0];
     if (first) first.focus({ preventScroll: true });
@@ -2633,6 +2790,28 @@
     b.type = 'button';
     b.addEventListener('click', fn);
     return b;
+  }
+
+  function renderRoute() {
+    var box = panel('Choose your route');
+    box.appendChild(el('p', 'Next circle — ' + STAGES[G.stage + 1].name, 'status'));
+    Object.keys(ROUTES).forEach(function (id) {
+      var route = ROUTES[id];
+      box.appendChild(el('p', route.description, 'flavor'));
+      box.appendChild(button(route.name.toUpperCase(), function () { advanceStage(id); }, 'primary'));
+    });
+  }
+
+  function renderEncounter() {
+    var event = ENCOUNTERS[G.encounter.index];
+    var box = panel(event.title);
+    box.appendChild(el('p', event.text, 'letter'));
+    var labels = { coffee: '+1 coffee and +2 will', clout: '+4 clout', shield: '6s shield',
+      speed: '8s speed boost', kudos: '+100 kudos' };
+    event.choices.forEach(function (choice, index) {
+      box.appendChild(button(choice[0] + ' (' + labels[choice[1]] + ')', function () { resolveEncounter(index); }));
+    });
+    box.appendChild(button('DECLINE', function () { resolveEncounter(-1); }, 'ghost'));
   }
 
   function panel(title) {
@@ -2764,7 +2943,7 @@
   function renderSettings() {
     var box = panel('Settings');
     var items = [
-      ['muted', 'Mute sound'], ['reducedMotion', 'Reduced motion'], ['highContrast', 'High contrast'],
+      ['muted', 'Mute sound'], ['music', 'Adaptive music'], ['reducedMotion', 'Reduced motion'], ['highContrast', 'High contrast'],
       ['rumble', 'Controller rumble'], ['gamepadPrompts', 'Controller button prompts']
     ];
     items.forEach(function (item) {
@@ -3108,6 +3287,7 @@
       var guard = 0;
       while (accum >= 1 / 120 && guard++ < 8) { update(1 / 120); accum -= 1 / 120; }
     } else accum = 0;
+    updateMusic();
     if (G && G.screen === 'dead') {
       G.deathTimer += dt;
       if (G.deathFill) G.deathFill.style.width = Math.max(0, 100 - G.deathTimer * 3.2) + '%';

@@ -46,6 +46,18 @@ public interface without TLS termination and a real secret.
 
 ## Controls
 
+### Campaign routes and encounters
+
+Between circles, choose the Records Corridor for coffee and extra ledges,
+Networking Stairs for more gatekeepers and a recruiter boost, or Ghost Listing
+Passage for elevated ledges and a shield cache. Choices are saved when the next
+circle begins. Optional encounters appear during campaign circles and can be
+declined. Daily Run and Boss Rush keep their existing fixed rules.
+
+The offline soundtrack adapts to the stage, route, boss fights and internship.
+Toggle **Adaptive music** in Settings, or mute all sound with the existing mute
+control.
+
 | Input | Action |
 | --- | --- |
 | `A` / `D` or `←` / `→` | Move |
@@ -256,3 +268,9 @@ satire aimed upward, never sideways.
 ## v1.6.0 campaign additions
 
 Medium and Hard add new routes. Bosses speak during fights, and the Hard finale leads to a playable unpaid internship.
+
+## v1.7.0 additions
+
+Campaign exits offer three route choices and optional satirical encounters.
+Adaptive music changes with the stage, route and boss fights. Disable it in
+Settings if you prefer.
