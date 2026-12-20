@@ -4,6 +4,17 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.6.0 - 2026-12-20
+
+### Added
+
+- Medium and Hard campaign routes include additional pits and changing
+  platforms, with extra routes in boss arenas.
+- Bosses deliver character-specific animated dialogue during fights. Reduced
+  motion displays the full line immediately.
+- The Hard finale leads to a playable unpaid-intern office. Purchase the
+  uniform, training and badge, then reach the first shift.
+
 ## v1.5.1 - 2026-11-30
 
 ### Fixed

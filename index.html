@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X+c1l9HLLUwFUV0lEHCuFyx6sUSlNThi5/wlP5JczYg='; style-src 'sha256-CHBAihXJutJzoSM6QOSLMUhA9xQU6soFsc+PXfWmmik='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TnElI1mkuJwmmHldX+VqTxNjDpc7/fYBHGAr+ZJIMDs='; style-src 'sha256-CHBAihXJutJzoSM6QOSLMUhA9xQU6soFsc+PXfWmmik='; img-src 'none'; media-src 'none'; connect-src http://localhost:8787 http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Jobvania: Symphony of Rejection — a gothic platformer about the absurdity of the job hunt. No tracking, no audio files, no dependencies.">
@@ -233,7 +233,7 @@
   </div>
 
   <footer>
-    <span>v1.5.1 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
+    <span>v1.6.0 &nbsp;<span class="pill">Keep a Changelog</span> &nbsp;<span class="pill">Strict CSP</span></span>
     <span>Satire aimed at the system, never at the people in it. <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener noreferrer">Changelog format</a></span>
   </footer>
 
@@ -254,7 +254,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.5.1';
+  var VERSION = '1.6.0';
   var SAVE_SCHEMA = 2;
   var EVENT_SCHEMA = 2;
 
@@ -488,6 +488,7 @@
       coffee: safeInt(data.coffee, 1, 0, 9),
       seed: safeInt(data.seed, 1, 1, 0xffffffff),
       mode: MODES.indexOf(data.mode) === -1 ? 'classic' : data.mode,
+      difficulty: ['normal', 'medium', 'hard'].indexOf(data.difficulty) === -1 ? 'normal' : data.difficulty,
       day: typeof data.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.day) ? data.day : '',
       bestCombo: safeInt(data.bestCombo, 0, 0, 999),
       offerSeen: Boolean(data.offerSeen)
@@ -614,6 +615,30 @@
     medium: { label: 'MEDIUM', enemyHp: 1.4, enemyDmg: 1, enemySpeed: 1.12, bossHp: 1.3 },
     hard:   { label: 'HARD',   enemyHp: 1.8, enemyDmg: 2, enemySpeed: 1.22, bossHp: 1.6 }
   };
+
+  var BOSS_DIALOGUE = {
+    shredder: ['Your CV needs a human touch. I am a machine.', 'We require a more keyword-rich scream.'],
+    wraith: ['We will be in touch. Eventually.', 'Your follow-up email has been received by the void.'],
+    panel0: ['You need experience in the tools we have not bought.', 'Have you considered getting a referral from me?'],
+    panel1: ['Culture fit is a highly scientific vibe.', 'That was a surprisingly strong culture.'],
+    panel2: ['My vision is to have a vision.', 'Let us circle back to the vision.'],
+    panel3: ['I am just here to ask the same question again.', 'Sorry, I was on mute for that answer.'],
+    dracula: ['The throne is yours after eight more interviews.', 'We are looking for someone with royal experience.']
+  };
+  var INTERN_STATIONS = [
+    { id: 'uniform', name: 'Company uniform', cost: 89, x: 350 },
+    { id: 'training', name: 'Mandatory training', cost: 249, x: 870 },
+    { id: 'badge', name: 'Access badge', cost: 35, x: 1380 }
+  ];
+
+  function bossSpeaks(boss, index) {
+    var lines = BOSS_DIALOGUE[boss.kind];
+    if (!lines) return;
+    boss.dialogue = { text: lines[index % lines.length], age: 0, life: 6 };
+    boss.spokeAt = boss.t;
+    boss.lineIndex = index;
+    announce((BOSS_NAMES[boss.kind] || boss.kind) + ': ' + boss.dialogue.text);
+  }
 
   var CAMPAIGN_MESSAGES = [
     'The role has been put on hold while we re-evaluate our budget priorities. We loved your energy.',
@@ -806,7 +831,13 @@
   var inputMode = 'keys';
   var pendingMode = 'classic';
   var pendingSeed = 0;
-  var pendingDifficulty = 'normal';
+  function readCampaignLevel() {
+    try {
+      var value = localStorage.getItem('jobvania.campaign-difficulty');
+      return DIFFICULTY[value] ? value : 'normal';
+    } catch (err) { return 'normal'; }
+  }
+  var pendingDifficulty = readCampaignLevel();
   var campaignMessageIndex = -1;
   var audio = null;
   var G = null;
@@ -918,7 +949,7 @@
       level: p.level, xp: p.xp, kudos: G.kudos,
       relics: p.relics, weapon: p.weapon, coffee: p.coffee,
       seed: G.seed, offerSeen: G.ending === 'offer',
-      mode: G.mode, day: G.day, checkpointX: Math.round(G.checkpointX),
+      mode: G.mode, day: G.day, difficulty: G.difficulty, checkpointX: Math.round(G.checkpointX),
       bestCombo: G.maxCombo
     };
     try { localStorage.setItem(C.STORAGE.save, JSON.stringify(save)); } catch (err) { /* ignore */ }
@@ -957,7 +988,7 @@
       checkpointX: save ? save.checkpointX : 72,
       checkpoints: [], checkpointIndex: 0,
       rushQueue: [], rushIndex: 0,
-      difficulty: pendingDifficulty || 'normal'
+      difficulty: save && DIFFICULTY[save.difficulty] ? save.difficulty : pendingDifficulty || 'normal'
     };
     pendingMode = 'classic'; pendingSeed = 0; pendingDifficulty = G.difficulty;
     if (G.mode === 'daily') { G.seed = pendingSeed || C.dailySeed(G.day); G.rng = C.makeRng(G.seed); G.board = 'daily'; }
@@ -1036,11 +1067,25 @@
     G.recruiterBoosted = false;
     var stage = STAGES[index];
     G.worldWidth = stage.len;
-    G.platforms = [{ x: 0, y: GROUND, w: stage.len, h: 88 }];
+    G.platforms = [];
+    var pits = [];
+    if (G.difficulty !== 'normal' && index < 4) {
+      pits.push({ x: [2200, 1750, 1850, 2190][index], w: G.difficulty === 'hard' ? 158 : 130 });
+      if (G.difficulty === 'hard') pits.unshift({ x: 600, w: 125 });
+    }
+    var floorX = 0;
+    pits.forEach(function (pit) {
+      G.platforms.push({ x: floorX, y: GROUND, w: pit.x - floorX, h: 88 });
+      G.platforms.push({ x: pit.x + 8, y: GROUND - 82, w: pit.w - 16, h: 14 });
+      floorX = pit.x + pit.w;
+    });
+    G.platforms.push({ x: floorX, y: GROUND, w: stage.len - floorX, h: 88 });
     var rng = C.makeRng(G.seed + index * 7919);
     var propPool = stage.props || ['desk'];
     for (var x = 260; x < stage.len - 500; x += 190 + Math.floor(rng() * 130)) {
       var py = GROUND - 96 - Math.floor(rng() * 120);
+      if (G.difficulty === 'medium') py += (Math.floor(x / 200) % 2 ? 24 : -12);
+      if (G.difficulty === 'hard') py += (Math.floor(x / 200) % 3 - 1) * 30;
       var pw = 96 + Math.floor(rng() * 64);
       G.platforms.push({ x: x, y: py, w: pw, h: 14 });
       if (rng() > 0.55) spawnEnemy(stage.mix[Math.floor(rng() * stage.mix.length)], x + 30, py - 44);
@@ -1066,6 +1111,10 @@
     if (G.mode !== 'rush' && index < STAGES.length - 1) {
       G.checkpoints.push(Math.floor(stage.len * 0.55));
     }
+    if (G.difficulty !== 'normal') {
+      G.platforms.push({ x: stage.len - 670, y: GROUND - 82, w: 94, h: 14 });
+      if (G.difficulty === 'hard') G.platforms.push({ x: stage.len - 340, y: GROUND - 166, w: 104, h: 14 });
+    }
     G.checkpointIndex = 0;
     if (G.checkpointX < 72 || G.checkpointX > G.worldWidth - 100) G.checkpointX = 72;
     G.player.x = G.checkpointX; G.player.y = GROUND - 38; G.player.vx = 0; G.player.vy = 0;
@@ -1080,7 +1129,7 @@
 
   function showMessage(title, sub, seconds) {
     G.message = { title: title, sub: sub || '' };
-    G.messageTimer = seconds || 1.8;
+    G.messageTimer = Math.max(seconds || 1.8, Math.min(10, 4 + (title.length + (sub || '').length) / 24));
   }
 
   function pop(x, y, text, color) {
@@ -1145,6 +1194,7 @@
       tell: null, dead: false
     };
     G.bossTriggered = true;
+    bossSpeaks(G.boss, 0);
     showMessage(BOSS_NAMES[kind] || kind, 'A hiring decision approaches.', 2.2);
     beep(110, 0.45, 'sawtooth', 0.05);
     announce('Boss: ' + (BOSS_NAMES[kind] || kind));
@@ -1167,6 +1217,7 @@
       vulnerable: index === 1 ? false : true, stun: 0, hitFlash: 0,
       tell: null, dead: false
     };
+    bossSpeaks(G.boss, 0);
     showMessage(BOSS_NAMES['panel' + index], panelHint(index), 2.2);
     announce('Panel member: ' + BOSS_NAMES['panel' + index]);
   }
@@ -1503,7 +1554,8 @@
         var delay = 1.2;
         G.pops.push({ x: b.x, y: b.y - 30, text: '', color: '', life: delay, onEnd: nextPanelBoss });
       } else if (b.kind === 'dracula') {
-        finishRun(G.secretPath && !G.coffeeUsed ? 'freeze' : 'offer');
+        if (G.mode === 'classic' && G.difficulty === 'hard') beginInternship();
+        else finishRun('final_rejection');
       } else {
         G.boss = null;
         showMessage('ROOM CLEARED', 'Proceed to the exit.', 2);
@@ -1611,6 +1663,7 @@
 
   function update(dt) {
     if (!G || G.screen !== 'playing') return;
+    if (G.epilogue) { updateInternship(dt); return; }
     G.time += dt;
     G.elapsedMs += dt * 1000;
     /* Impact freeze: the clock runs, but the simulation holds for a moment. */
@@ -1635,6 +1688,7 @@
     if (edges.weapon) { edges.weapon = false; cycleWeapon(1); }
     if (consume('coffee')) drinkCoffee();
     if (consume('attack')) attack();
+    if (G.epilogue || G.screen !== 'playing') return;
     if (consume('sub')) useSub();
 
     var leftHeld = held('left'), rightHeld = held('right');
@@ -1685,6 +1739,7 @@
 
     updateEnemies(dt);
     updateShots(dt);
+    if (G.epilogue || G.screen !== 'playing') return;
     updatePickups(dt);
     updateBoss(dt);
     updateWaves(dt);
@@ -1693,6 +1748,48 @@
     if (G.mode !== 'rush' && p.x >= G.worldWidth - 110 && !G.boss &&
         !(STAGES[G.stage].boss === 'waves' && G.wave < 6)) {
       advanceStage();
+    }
+  }
+
+  function beginInternship() {
+    G.epilogue = { paid: {}, debt: 0, t: 0 };
+    G.boss = null; G.enemies = []; G.shots = []; G.hazards = [];
+    G.particles = []; G.pops = []; G.message = null;
+    G.worldWidth = 1860; G.cameraX = 0;
+    var p = G.player;
+    p.h = 38; p.x = 72; p.y = GROUND - p.h; p.vx = 0; p.vy = 0;
+    p.onGround = true; p.crouching = false; p.attack = 0;
+    showMessage('WELCOME, UNPAID INTERN', 'Collect your uniform, training and badge. Press J / X near each station.', 6);
+    announce('Internship epilogue. Visit all three stations using the attack button.');
+  }
+
+  function updateInternship(dt) {
+    var ep = G.epilogue, p = G.player;
+    ep.t += dt; G.time += dt;
+    G.messageTimer -= dt;
+    if (G.messageTimer <= 0) G.message = null;
+    var dir = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+    if (dir) p.dir = dir;
+    p.vx = dir * 226;
+    p.x = C.clamp(p.x + p.vx * dt, 0, G.worldWidth - p.w);
+    if (consume('jump') && p.onGround) { p.vy = -540; p.onGround = false; }
+    p.vy += 1600 * dt; p.y += p.vy * dt;
+    if (p.y + p.h >= GROUND) { p.y = GROUND - p.h; p.vy = 0; p.onGround = true; }
+    p.anim += dt;
+    if (consume('attack') || consume('sub')) {
+      for (var i = 0; i < INTERN_STATIONS.length; i++) {
+        var station = INTERN_STATIONS[i];
+        if (!ep.paid[station.id] && Math.abs(p.x + p.w / 2 - station.x) < 75) {
+          ep.paid[station.id] = true; ep.debt += station.cost;
+          showMessage(station.name.toUpperCase() + ' PURCHASED', '£' + station.cost + ' added to your internship bill.', 5);
+          beep(440, 0.15, 'triangle', 0.04);
+          break;
+        }
+      }
+    }
+    G.cameraX = C.clamp(p.x - W * 0.42, 0, G.worldWidth - W);
+    if (Object.keys(ep.paid).length === INTERN_STATIONS.length && p.x >= 1760) {
+      finishRun('intern');
     }
   }
 
@@ -1806,6 +1903,7 @@
         }
         if (!remove && G.boss && !G.boss.dead && overlap(s, G.boss)) {
           damageBoss(shotDamage(s.kind), s.kind);
+          if (G.epilogue || G.screen !== 'playing') return;
           remove = true;
         }
         if (!remove && G.internal && !G.internal.dead && overlap(s, G.internal)) {
@@ -1863,7 +1961,14 @@
     }
 
     if (!b || b.dead) return;
-    b.t += dt; b.cool -= dt; b.hitFlash = Math.max(0, b.hitFlash - dt);
+    b.t += dt;
+    if (b.dialogue) {
+      b.dialogue.age += dt;
+      if (b.dialogue.age >= b.dialogue.life) b.dialogue = null;
+    }
+    if (b.t - (b.spokeAt || 0) >= 13 && !b.dialogue) bossSpeaks(b, (b.lineIndex || 0) + 1);
+    b.cool -= dt * (G.difficulty === 'hard' ? 1.25 : G.difficulty === 'medium' ? 1.12 : 1);
+    b.hitFlash = Math.max(0, b.hitFlash - dt);
     b.stun = Math.max(0, b.stun - dt);
     b.lunge = Math.max(0, b.lunge - dt);
     if (b.kind === 'panel1') b.vulnerable = b.stun > 0;
@@ -1889,14 +1994,6 @@
     }
     if (b.stun > 0) {
       if (b.tell) { b.tell = null; b.cool = Math.max(b.cool, 0.8); }
-      return;
-    }
-
-    if (G.mode !== 'rush' && b.kind === 'dracula' && !G.internal && b.t > 32 && !b.tell) {
-      setTell(b, 'INTERNAL CANDIDATE INBOUND', 1.1, '#d9a441', function () {
-        G.internal = { x: b.x - 620, y: GROUND - 40, w: 24, h: 40, stun: 0 };
-        showMessage('AN INTERNAL CANDIDATE HAS ENTERED', 'They seem very qualified.', 2.6);
-      });
       return;
     }
 
@@ -1997,13 +2094,17 @@
     clearSave();
     beep(660, 0.4, 'triangle', 0.06);
     rumble(0.6, 200);
-    var isCampaignWin = G.mode === 'classic' && (ending === 'offer' || ending === 'freeze');
+    var isCampaignWin = G.mode === 'classic' && (ending === 'final_rejection' || ending === 'intern' || ending === 'offer' || ending === 'freeze');
+    if (isCampaignWin) {
+      try { localStorage.setItem('jobvania.campaign-difficulty', ending === 'intern' ? 'hard' : nextCampaignDifficulty()); } catch (err) {}
+    }
     if (isCampaignWin) {
       G.screen = 'campaign';
       G.campaign = {
         difficulty: campaignDifficulty(),
         next: nextCampaignDifficulty(),
-        message: pickCampaignMessage(),
+        message: ending === 'intern' ? 'Your first unpaid shift is complete.' :
+          ending === 'final_rejection' ? 'Your next application starts at the gatehouse.' : pickCampaignMessage(),
         ending: ending
       };
       announce('Run complete. ' + ending + '. ' + G.campaign.message);
@@ -2019,6 +2120,7 @@
     var run = {
       board: G.board,
       mode: G.mode,
+      difficulty: G.difficulty,
       seed: G.seed,
       day: G.day,
       durationMs: Math.max(30000, Math.round(G.elapsedMs)),
@@ -2052,6 +2154,7 @@
   /* ----------------------------------------------------------------- render */
 
   function render() {
+    if (G && G.epilogue) { drawInternship(); return; }
     if (!G) { drawTitleBackdrop(); return; }
     var pal = PALETTES[G.stage];
     var sx = G.shake > 0 ? (Math.random() - 0.5) * G.shake : 0;
@@ -2076,6 +2179,7 @@
     drawForeground(pal);
     ctx.restore();
     drawHud(pal);
+    drawBossDialogue();
     if (G.message) drawMessage();
     if (G.screen === 'dead' && overlay.hidden) drawDeathVeil();
   }
@@ -2400,6 +2504,68 @@
     ctx.fillStyle = '#efe9d9'; ctx.fillRect(it.x + 4, it.y - 10, 14, 12);
     ctx.font = '9px ui-monospace, monospace'; ctx.fillStyle = '#d9a441';
     ctx.fillText('INTERNAL', it.x + 12, it.y - 18);
+  }
+
+  function drawInternship() {
+    var ep = G.epilogue, p = G.player;
+    drawBackground(PALETTES[3]);
+    ctx.save(); ctx.translate(-Math.round(G.cameraX), 0);
+    /* The office has three payment desks and an exit at the far end. */
+    for (var col = 0; col < G.worldWidth; col += 120) {
+      ctx.fillStyle = 'rgba(217,164,65,.12)'; ctx.fillRect(col, 145, 5, GROUND - 145);
+    }
+    ctx.fillStyle = '#55401d'; ctx.fillRect(0, GROUND, G.worldWidth, H - GROUND);
+    ctx.fillStyle = '#c49a4d'; ctx.fillRect(0, GROUND, G.worldWidth, 4);
+    ctx.fillStyle = '#33220d';
+    for (var tile = 0; tile < G.worldWidth; tile += 48) ctx.fillRect(tile, GROUND + 5, 2, 38);
+    INTERN_STATIONS.forEach(function (s) {
+      var paid = !!ep.paid[s.id], x = s.x;
+      ctx.fillStyle = '#21170d'; ctx.fillRect(x - 56, GROUND - 58, 112, 58);
+      ctx.fillStyle = paid ? '#7de0a8' : '#d9a441'; ctx.fillRect(x - 58, GROUND - 60, 116, 4);
+      ctx.strokeStyle = paid ? '#7de0a8' : '#d9a441'; ctx.lineWidth = 2;
+      ctx.strokeRect(x - 48, GROUND - 50, 96, 40);
+      ctx.fillStyle = '#efe9d9'; ctx.font = 'bold 12px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(s.name.toUpperCase(), x, GROUND - 82);
+      ctx.fillStyle = paid ? '#7de0a8' : '#ffd070'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(paid ? 'PURCHASED' : '£' + s.cost, x, GROUND - 66);
+      ctx.fillStyle = paid ? '#7de0a8' : '#d9a441'; ctx.font = 'bold 17px Georgia, serif';
+      ctx.fillText(s.id === 'uniform' ? 'CAPE' : s.id === 'training' ? '101' : 'ID', x, GROUND - 24);
+    });
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(1790, GROUND - 100, 5, 100);
+    ctx.fillStyle = '#efe9d9'; ctx.font = 'bold 13px ui-monospace, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('FIRST SHIFT', 1790, GROUND - 110);
+    drawPlayer(PALETTES[3]);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(10,7,16,.94)'; ctx.fillRect(0, 0, W, 60);
+    ctx.textAlign = 'left'; ctx.font = 'bold 15px Georgia, serif'; ctx.fillStyle = '#ffd070';
+    ctx.fillText('UNPAID INTERNSHIP', 18, 23);
+    ctx.font = '12px ui-monospace, monospace'; ctx.fillStyle = '#efe9d9';
+    ctx.fillText('Salary £0  •  Your bill £' + ep.debt, 18, 44);
+    ctx.textAlign = 'right';
+    ctx.fillText('Requirements ' + Object.keys(ep.paid).length + ' / ' + INTERN_STATIONS.length, W - 18, 23);
+    var near = INTERN_STATIONS.filter(function (s) {
+      return !ep.paid[s.id] && Math.abs(p.x + p.w / 2 - s.x) < 75;
+    })[0];
+    ctx.fillStyle = '#ffd070';
+    ctx.fillText(near ? 'J / X / ATTACK: PURCHASE' : 'Visit each desk, then reach the first shift', W - 18, 44);
+    ctx.textAlign = 'left';
+    if (G.message) drawMessage();
+  }
+
+  function drawBossDialogue() {
+    var b = G.boss;
+    if (!b || b.dead || !b.dialogue) return;
+    var d = b.dialogue;
+    var visible = settings.reducedMotion ? d.text : d.text.slice(0, Math.floor(d.age * 32));
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,7,16,.94)'; ctx.fillRect(150, 466, 660, 62);
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 1; ctx.strokeRect(150, 466, 660, 62);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#d9a441';
+    ctx.font = 'bold 11px ui-monospace, monospace';
+    ctx.fillText(BOSS_NAMES[b.kind] || b.kind, 166, 483);
+    ctx.font = '16px Georgia, serif'; ctx.fillStyle = '#efe9d9';
+    ctx.fillText(visible, 166, 510, 626);
+    ctx.restore();
   }
 
   function drawBoss(pal) {
@@ -2835,74 +3001,117 @@
     return lines;
   }
 
+  var VICTORY_LINES = [
+    'Cleared every round. Compensation remains a mystery.',
+    'The castle is pleased to offer you more interviews.',
+    'An offer is being drafted by a very slow raven.',
+    'Congratulations. Your exposure package is competitive.'
+  ];
+
+  function outcomeLine(result) {
+    if (result.ending === 'intern') return 'Hired! Please purchase your own uniform and training.';
+    if (result.ending === 'final_rejection') return 'The role went to the hiring manager’s wife’s nephew’s neighbour.';
+    var lines = result.won ? VICTORY_LINES : SCORECARD_LINES;
+    var offset = result.won ? 0 : Math.max(0, (result.deaths || 1) - 1);
+    return lines[(result.run.seed + offset) % lines.length];
+  }
+
+  function cardTextLines(g, text, maxWidth) {
+    var words = String(text).split(/\s+/);
+    var lines = [], line = '';
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      if (!word) continue;
+      var candidate = line ? line + ' ' + word : word;
+      if (g.measureText(candidate).width <= maxWidth) { line = candidate; continue; }
+      if (line) { lines.push(line); line = ''; }
+      /* Long unbroken names and values must also fit inside the card. */
+      var chars = Array.from(word);
+      for (var j = 0; j < chars.length; j++) {
+        if (line && g.measureText(line + chars[j]).width > maxWidth) {
+          lines.push(line); line = '';
+        }
+        line += chars[j];
+      }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
   function makeScorecard(result) {
-    var W = 480, H = 620, cx = W / 2;
-    var size = scorecardSize();
     var card = document.createElement('canvas');
-    card.width = size.w; card.height = size.h;
+    var width = 560, scale = 2, center = width / 2, margin = 52;
     var g = card.getContext('2d');
     if (!g) return card;
-    g.scale(size.scale, size.scale);
-    var grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#100c18'); grad.addColorStop(1, '#24101c');
-    g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(217,164,65,.65)'; g.lineWidth = 2; g.strokeRect(18, 18, W - 36, H - 36);
-    g.textAlign = 'center';
-    g.fillStyle = '#efe9d9'; g.font = '38px Georgia, serif'; g.fillText('JOBVANIA', cx, 78);
-    g.fillStyle = '#d9a441'; g.font = '11px ui-monospace, monospace';
-    g.fillText('SYMPHONY OF REJECTION', cx, 102);
-    g.fillStyle = 'rgba(217,164,65,.4)'; g.fillRect(60, 120, W - 120, 1);
-
-    g.fillStyle = '#efe9d9'; g.font = 'bold 20px Georgia, serif';
-    g.fillText(C.sanitizeName(result.run.name || settings.name), cx, 158);
     var ending = result.ending;
     var outcome = !result.won ? 'APPLICATION REJECTED'
-      : ending === 'freeze' || ending === 'internal' ? 'ROLE NO LONGER AVAILABLE'
+      : ending === 'intern' ? 'UNPAID INTERN OFFER'
+        : ending === 'final_rejection' || ending === 'freeze' || ending === 'internal' ? 'ROLE NO LONGER AVAILABLE'
         : ending === 'rush' ? 'PANEL GAUNTLET CLEARED' : 'OFFER LETTER (UNPAID)';
-    g.fillStyle = result.won ? '#6fd6d2' : '#c43d52';
-    g.font = '14px ui-monospace, monospace'; g.fillText(outcome, cx, 188);
-
     var rank = G.serverRank || G.localRank || 0;
-    var data = scorecardData(result);
     var rows = [
-      ['BOARD', data.board],
+      ['BOARD', C.BOARDS[result.run.board].label.toUpperCase()],
       ['RESULT', C.formatTime(result.timeMs) + '   ' + result.computed.score + ' PTS'],
       ['KILLS / BOSSES', result.computed.kills + ' / ' + result.computed.bosses],
       ['BEST STYLE', 'x' + result.computed.maxCombo],
       ['RANK', rank ? '#' + rank : 'UNRANKED'],
-      ['MODE', result.run.mode + (result.run.mode === 'daily' ? '   ' + result.run.day : '')],
+      ['MODE', result.run.mode + (result.run.mode === 'daily' ? '   ' + result.run.day
+        : result.run.mode === 'classic' ? ' / ' + String(result.run.difficulty || 'normal').toUpperCase() : '')],
       ['SEED', String(result.run.seed)]
     ];
-    rows.forEach(function (row, i) {
-      var y = 228 + i * 34;
-      g.font = '11px ui-monospace, monospace';
-      g.textAlign = 'left'; g.fillStyle = '#9a91a8'; g.fillText(row[0], 56, y);
-      g.textAlign = 'right'; g.fillStyle = '#e8e2d4';
-      g.fillText(fitCardValue(g, row[1], W - 112), W - 56, y);
+    var gag = outcomeLine(result);
+    var rowFont = '13px ui-monospace, monospace';
+    var nameFont = 'bold 24px Georgia, serif';
+    var gagFont = 'italic 16px Georgia, serif';
+    /* Measure first, then size the image to the content. Resizing resets canvas state. */
+    g.font = nameFont;
+    var nameLines = cardTextLines(g, C.sanitizeName(result.run.name || settings.name), width - margin * 2);
+    g.font = rowFont;
+    var measuredRows = rows.map(function (row) {
+      return [cardTextLines(g, row[0], 142), cardTextLines(g, row[1], width - margin * 2 - 162)];
     });
-
-    var boxX = 38, boxY = 480, boxW = W - 76, boxH = 92;
-    g.fillStyle = 'rgba(196,61,82,.12)'; g.fillRect(boxX, boxY, boxW, boxH);
-    g.strokeStyle = 'rgba(196,61,82,.5)'; g.lineWidth = 1; g.strokeRect(boxX, boxY, boxW, boxH);
+    g.font = gagFont;
+    var gagLines = cardTextLines(g, gag, width - margin * 2 - 32);
+    var nameY = 160, outcomeY = nameY + (nameLines.length - 1) * 29 + 34;
+    var rowY = outcomeY + 35, rowHeights = measuredRows.map(function (row) {
+      return Math.max(row[0].length, row[1].length) * 19 + 15;
+    });
+    var gagY = rowY + rowHeights.reduce(function (a, b) { return a + b; }, 0) + 8;
+    var gagHeight = 24 + gagLines.length * 22;
+    var footerY = gagY + gagHeight + 30, height = footerY + 30;
+    card.width = width * scale; card.height = height * scale;
+    g.scale(scale, scale);
+    var grad = g.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#100c18'); grad.addColorStop(1, '#24101c');
+    g.fillStyle = grad; g.fillRect(0, 0, width, height);
+    g.strokeStyle = 'rgba(217,164,65,.65)'; g.lineWidth = 2; g.strokeRect(18, 18, width - 36, height - 36);
+    g.textAlign = 'center';
+    g.fillStyle = '#efe9d9'; g.font = '38px Georgia, serif'; g.fillText('JOBVANIA', center, 78);
+    g.fillStyle = '#d9a441'; g.font = '11px ui-monospace, monospace';
+    g.fillText('SYMPHONY OF REJECTION', center, 102);
+    g.fillStyle = 'rgba(217,164,65,.4)'; g.fillRect(margin, 120, width - margin * 2, 1);
+    g.fillStyle = '#efe9d9'; g.font = nameFont;
+    nameLines.forEach(function (line, i) { g.fillText(line, center, nameY + i * 29); });
+    g.fillStyle = result.won ? '#6fd6d2' : '#c43d52';
+    g.font = '14px ui-monospace, monospace'; g.fillText(outcome, center, outcomeY);
+    g.font = rowFont;
+    var y = rowY;
+    measuredRows.forEach(function (row, i) {
+      g.textAlign = 'left'; g.fillStyle = '#9a91a8';
+      row[0].forEach(function (line, j) { g.fillText(line, margin, y + j * 19); });
+      g.textAlign = 'right'; g.fillStyle = '#e8e2d4';
+      row[1].forEach(function (line, j) { g.fillText(line, width - margin, y + j * 19); });
+      y += rowHeights[i];
+    });
+    g.fillStyle = 'rgba(196,61,82,.12)'; g.fillRect(margin, gagY, width - margin * 2, gagHeight);
+    g.strokeStyle = 'rgba(196,61,82,.5)'; g.lineWidth = 1;
+    g.strokeRect(margin, gagY, width - margin * 2, gagHeight);
     g.textAlign = 'center'; g.fillStyle = '#e8e2d4';
-    g.font = 'italic 13px Georgia, serif';
-    var gagLines = wrapCardLines(g, data.gag, boxW - 36);
-    var lineHeight = 18;
-    var firstY = boxY + boxH / 2 - (gagLines.length - 1) * lineHeight / 2 + 4;
-    gagLines.forEach(function (line, i) { g.fillText(line, cx, firstY + i * lineHeight); });
+    g.font = gagFont;
+    gagLines.forEach(function (line, i) { g.fillText(line, center, gagY + 24 + i * 22); });
     g.fillStyle = '#9a91a8'; g.font = '9px ui-monospace, monospace';
-    g.fillText('NO TRACKING  •  STRICT CSP  •  v' + C.VERSION, cx, H - 32);
+    g.fillText('NO TRACKING  •  STRICT CSP  •  v' + C.VERSION, center, footerY);
     return card;
-  }
-
-  function fitCardValue(g, text, maxWidth) {
-    var size = 11, value = String(text);
-    g.font = size + 'px ui-monospace, monospace';
-    while (g.measureText(value).width > maxWidth && size > 9) {
-      size -= 0.5; g.font = size + 'px ui-monospace, monospace';
-    }
-    while (value.length > 1 && g.measureText(value + '…').width > maxWidth) value = value.slice(0, -1);
-    return g.measureText(value).width > maxWidth ? value : (value.length < String(text).length ? value + '…' : value);
   }
 
   function downloadScorecard(result) {
@@ -3043,7 +3252,9 @@
     box.appendChild(el('p', 'Climb five circles of hiring purgatory. Collect clout. Avoid the internal candidate.'));
     var menu = el('div', null, 'menu');
     var hasSave = !!readSave();
-    menu.appendChild(button(hasSave ? 'CONTINUE APPLICATION' : 'BEGIN APPLICATION', function () { startRun(hasSave); }, 'primary'));
+      menu.appendChild(button(hasSave ? 'CONTINUE APPLICATION' : 'BEGIN APPLICATION', function () {
+        if (hasSave) startRun(true); else startCampaignRun(readCampaignLevel());
+      }, 'primary'));
     menu.appendChild(button('BOSS RUSH', function () { startMode('rush'); }));
     menu.appendChild(button('DAILY RUN — ' + C.utcDay(Date.now()), function () { startMode('daily'); }));
     menu.appendChild(linkedOutButton('LINKEDOUT INBOX', 'title'));
@@ -3191,12 +3402,17 @@
 
   function renderCampaign() {
     var c = G.campaign || { difficulty: campaignDifficulty(), next: nextCampaignDifficulty(), message: pickCampaignMessage(), ending: G.ending || 'offer' };
-    var box = panel('Role Status Update');
+    var box = panel(c.ending === 'intern' ? 'Unpaid Intern Offer' : 'Role Status Update');
+    if (c.ending === 'final_rejection') {
+      box.appendChild(el('div', 'Dear ' + C.sanitizeName(settings.name) + ',\n\nThank you for defeating Count Rejectionula. We hired the hiring manager’s wife’s nephew’s neighbour. They bring a wealth of relevant family connections.\n\nPlease begin a new application at the next difficulty.\n\nKind regards,\nThe Hiring Committee', 'letter'));
+    } else if (c.ending === 'intern') {
+      box.appendChild(el('div', 'Dear ' + C.sanitizeName(settings.name) + ',\n\nCongratulations! You are hired as an Unpaid Intern. Please purchase your uniform, mandatory training and access badge. Your salary is £0. Training hours are unpaid.\n\nWelcome to the team!\nThe Hiring Committee', 'letter'));
+    }
     box.appendChild(el('p', c.message, 'flavor'));
     var nextLabel = DIFFICULTY[c.next] ? DIFFICULTY[c.next].label : 'HARD';
     box.appendChild(el('p', 'Next run: ' + nextLabel + ' difficulty.', 'status'));
     var stats = el('div', null, 'stats');
-    stats.appendChild(stat('Ending', c.ending === 'freeze' ? 'Hiring Freeze' : 'Offer Letter'));
+    stats.appendChild(stat('Ending', c.ending === 'intern' ? 'Unpaid Intern' : 'Rejection Letter'));
     stats.appendChild(stat('Cleared on', (DIFFICULTY[c.difficulty] || DIFFICULTY.normal).label));
     stats.appendChild(stat('Kudos', G.result ? G.result.kudos : G.kudos));
     box.appendChild(stats);
