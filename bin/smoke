@@ -158,12 +158,11 @@ TEST = """<script>
     var bidi = String.fromCharCode(0x202e);
     ok('name sanitised', C.sanitizeName('<img src=x>' + bidi + 'Ada') === 'img srcxAda');
 
-    s.screen = 'playing'; s.hitStop = 0; s.player.will = s.player.maxWill;
+    s.screen = 'playing'; s.hitStop = 0; s.player.will = s.player.maxWill; s.encounterSeen = true;
     s.enemies.length = 0; s.boss = null; s.bossTriggered = false;
     s.player.x = s.worldWidth - 950;
     api.step(0.02);
-    ok('boss spawns before the exit ' + JSON.stringify({ screen: s.screen, stage: s.stage,
-      x: s.player.x, world: s.worldWidth, boss: !!s.boss, triggered: s.bossTriggered }), !!s.boss);
+    ok('boss spawns before the exit', !!s.boss);
     s.player.x = s.worldWidth - 100;
     api.step(0.02);
     ok('boss guards the exit', !!s.boss);
