@@ -158,6 +158,10 @@ TEST = """<script>
     var bidi = String.fromCharCode(0x202e);
     ok('name sanitised', C.sanitizeName('<img src=x>' + bidi + 'Ada') === 'img srcxAda');
 
+    s.boss = null; s.bossTriggered = false;
+    s.player.x = s.worldWidth - 950;
+    api.step(0.02);
+    ok('boss spawns before the exit', !!s.boss);
     s.player.x = s.worldWidth - 100;
     api.step(0.02);
     ok('boss guards the exit', !!s.boss);
