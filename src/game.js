@@ -98,6 +98,11 @@
     panel3: ['I am just here to ask the same question again.', 'Sorry, I was on mute for that answer.'],
     dracula: ['The throne is yours after eight more interviews.', 'We are looking for someone with royal experience.']
   };
+  var BOSS_LETTERS = {
+    shredder: 'We regret to inform you that your CV has survived our screening process. Please proceed to the next round and upload the same CV again.',
+    wraith: 'We tried to contact you through our usual channels. The channels were a void. Your application has been forwarded to the interview panel.',
+    panel: 'The panel reached a unanimous decision after four separate meetings. Please proceed to the take-home assignment. Compensation remains under discussion.'
+  };
   var INTERN_STATIONS = [
     { id: 'uniform', name: 'Company uniform', cost: 89, x: 350 },
     { id: 'training', name: 'Mandatory training', cost: 249, x: 870 },
@@ -763,6 +768,7 @@
       showMessage('PANEL COMPLETE', 'You may now proceed to the next room.', 2.2);
       logEvent('stage');
       addKudos(500);
+      showBossBriefing('panel');
       return;
     }
     var diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
@@ -785,6 +791,21 @@
       'Stand still and look thoughtful. Vision requires stillness.',
       'He will interrupt you. Keep your composure.'
     ][i];
+  }
+
+  function showBossBriefing(kind) {
+    if (G.mode !== 'classic' || !BOSS_LETTERS[kind] || G.screen !== 'playing') return;
+    G.briefing = BOSS_LETTERS[kind];
+    G.screen = 'briefing';
+    showOverlay('briefing');
+    announce('A letter from the hiring committee is available.');
+  }
+
+  function continueBossBriefing() {
+    if (!G || G.screen !== 'briefing') return;
+    G.screen = 'playing';
+    G.briefing = null;
+    hideOverlay();
   }
 
   function addKudos(n) { G.kudos = C.clamp(G.kudos + n, 0, 50000); }
@@ -828,6 +849,17 @@
       if (name === 'pause' && e.target.blur) { e.target.blur(); e.preventDefault(); }
       return;
     }
+    /* Keep the letter open until the player deliberately selects Continue.
+     * A held attack, movement or jump key can repeat after the boss falls. */
+    if (overlayKind === 'campaign' || overlayKind === 'briefing') {
+      if (e.repeat || keys[name]) { e.preventDefault(); return; }
+      if (e.target && e.target.tagName === 'BUTTON' && (name === 'enter' || name === 'jump')) return;
+      if (name === 'enter') { e.preventDefault(); handleEnter(); }
+      else if (name === 'left' || name === 'up') { e.preventDefault(); moveFocus(-1); }
+      else if (name === 'right' || name === 'down') { e.preventDefault(); moveFocus(1); }
+      else if (name === 'jump') e.preventDefault();
+      return;
+    }
     if (e.target && e.target.tagName === 'BUTTON' && (name === 'enter' || name === 'jump')) return;
     if (['left', 'right', 'down', 'jump', 'attack', 'sub', 'coffee', 'pause', 'enter'].indexOf(name) !== -1) e.preventDefault();
     inputMode = 'keys';
@@ -835,7 +867,6 @@
     keys[name] = true;
     if (name === 'mute') { settings.muted = !settings.muted; saveSettings(); showOverlay('settings'); return; }
     if (name === 'pause' && G && (G.screen === 'playing' || G.screen === 'paused')) { togglePause(); return; }
-    if (G && G.screen === 'campaign' && !inFormField(e)) { startCampaignRun(G.campaign ? G.campaign.next : 'medium'); return; }
     if (name === 'enter' && (!overlay.hidden || (G && G.screen === 'title'))) { handleEnter(); return; }
     if (!overlay.hidden) {
       if (name === 'left' || name === 'up') moveFocus(-1);
@@ -1022,6 +1053,7 @@
   function handleEnter() {
     if (!G || G.screen === 'title') startCampaignRun(readCampaignLevel());
     else if (G.screen === 'route' || G.screen === 'encounter') clickFocused();
+    else if (G.screen === 'briefing') continueBossBriefing();
     else if (G.screen === 'dead') restartFromCheckpoint();
     else if (G.screen === 'campaign') startCampaignRun(G.campaign ? G.campaign.next : 'medium');
     else if (G.screen === 'won') {
@@ -1117,6 +1149,7 @@
       } else {
         G.boss = null;
         showMessage('ROOM CLEARED', 'Proceed to the exit.', 2);
+        showBossBriefing(b.kind);
       }
     }
   }
@@ -1308,6 +1341,7 @@
     updateBoss(dt);
     updateWaves(dt);
     updateParticles(dt);
+    if (G.screen !== 'playing') return;
 
     if (G.mode !== 'rush' && p.x >= G.worldWidth - 110 && !G.boss &&
         !(STAGES[G.stage].boss === 'waves' && G.wave < 6)) {
@@ -2772,11 +2806,17 @@
     else if (kind === 'dead') renderDead();
     else if (kind === 'won') renderWon();
     else if (kind === 'campaign') renderCampaign();
+    else if (kind === 'briefing') renderBriefing();
     else if (kind === 'route') renderRoute();
     else if (kind === 'encounter') renderEncounter();
     else if (kind === 'leaderboard') renderLeaderboard(G ? G.board : 'streak');
-    var first = menuButtons()[0];
-    if (first) first.focus({ preventScroll: true });
+    if (kind === 'campaign' || kind === 'briefing') {
+      var heading = overlay.querySelector('#overlay-title');
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    } else {
+      var first = menuButtons()[0];
+      if (first) first.focus({ preventScroll: true });
+    }
   }
 
   function el(tag, text, cls) {
@@ -2800,6 +2840,13 @@
       box.appendChild(el('p', route.description, 'flavor'));
       box.appendChild(button(route.name.toUpperCase(), function () { advanceStage(id); }, 'primary'));
     });
+  }
+
+  function renderBriefing() {
+    var box = panel('Letter from the hiring committee');
+    box.appendChild(el('div', 'Dear ' + C.sanitizeName(settings.name) + ',\n\n' +
+      G.briefing + '\n\nKind regards,\nThe Hiring Committee', 'letter'));
+    box.appendChild(button('CONTINUE THE APPLICATION', continueBossBriefing, 'primary'));
   }
 
   function renderEncounter() {
@@ -3045,7 +3092,7 @@
     stats.appendChild(stat('Cleared on', (DIFFICULTY[c.difficulty] || DIFFICULTY.normal).label));
     stats.appendChild(stat('Kudos', G.result ? G.result.kudos : G.kudos));
     box.appendChild(stats);
-    box.appendChild(el('p', 'Press any key or click below to continue.', 'status'));
+    box.appendChild(el('p', 'Read your letter, then select Continue to start the next application.', 'status'));
     var menu = el('div', null, 'menu');
     menu.appendChild(button('CONTINUE — ' + nextLabel, function () { startCampaignRun(c.next); }, 'primary'));
     menu.appendChild(button('MAIN MENU', function () { G.screen = 'title'; showOverlay('title'); }, 'ghost'));
