@@ -251,6 +251,7 @@ TEST = """<script>
     fresh.player.will = 3; fresh.player.maxWill = 8;
     fresh.checkpointX = 72; fresh.checkpointIndex = 0;
     fresh.stage = 0; fresh.enemies.length = 0; fresh.boss = null; fresh.bossTriggered = true;
+    fresh.encounterSeen = true;
     fresh.hitStop = 0; fresh.screen = 'playing';
     fresh.player.x = fresh.worldWidth - 10;
     api.step(0.02);
