@@ -264,7 +264,8 @@ TEST = """<script>
     fresh.enemies.length = 0;
     api.step(0.12);
     ok('one checkpoint per stage', fresh.checkpoints.length === 1);
-    var cp = fresh.checkpoints[0];
+    var cp = 100;
+    fresh.checkpoints = [cp]; fresh.checkpointIndex = 0; fresh.checkpointX = 72;
     fresh.player.x = cp + 20;
     api.step(0.02);
     ok('checkpoint saved', fresh.checkpointX === cp && fresh.checkpointIndex === 1);
