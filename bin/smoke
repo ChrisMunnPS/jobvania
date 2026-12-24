@@ -167,7 +167,11 @@ TEST = """<script>
     ok('boss guards the exit', !!s.boss);
     s.boss = null;
     api.step(0.02);
-    ok('stage advances', s.stage === 1);
+    if (s.screen === 'route') {
+      var routeButtons = document.querySelectorAll('#overlay button');
+      if (routeButtons.length) routeButtons[0].click();
+    }
+    ok('stage advances after route selection', s.stage === 1 && s.screen === 'playing');
 
     s.player.x = s.worldWidth - 950;
     api.step(0.02);
