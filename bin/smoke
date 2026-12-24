@@ -397,6 +397,7 @@ TEST = """<script>
     camp.stage = 4;
     camp.boss = null;
     camp.bossTriggered = true;
+    camp.encounterSeen = true;
     camp.player.x = camp.worldWidth - 50;
     api.step(0.02);
     ok('campaign screen shown', camp.screen === 'campaign' && !document.getElementById('overlay').hidden);
@@ -412,6 +413,7 @@ TEST = """<script>
     // Finish medium -> hard.
     api.state.mode = 'classic'; api.state.difficulty = 'medium'; api.state.stage = 4;
     api.state.boss = null; api.state.bossTriggered = true;
+    api.state.encounterSeen = true;
     api.state.player.x = api.state.worldWidth - 50;
     api.step(0.02);
     ok('medium leads to hard prompt', api.state.screen === 'campaign' && /HARD/.test(document.getElementById('overlay').textContent));
