@@ -158,13 +158,23 @@ TEST = """<script>
     var bidi = String.fromCharCode(0x202e);
     ok('name sanitised', C.sanitizeName('<img src=x>' + bidi + 'Ada') === 'img srcxAda');
 
+    s.screen = 'playing'; s.hitStop = 0; s.player.will = s.player.maxWill; s.encounterSeen = true;
+    s.enemies.length = 0; s.boss = null; s.bossTriggered = false;
+    s.player.x = s.worldWidth - 950;
+    api.step(0.02);
+    ok('boss spawns before the exit', !!s.boss);
     s.player.x = s.worldWidth - 100;
     api.step(0.02);
     ok('boss guards the exit', !!s.boss);
     s.boss = null;
     api.step(0.02);
-    ok('stage advances', s.stage === 1);
+    if (s.screen === 'route') {
+      var routeButtons = document.querySelectorAll('#overlay button');
+      if (routeButtons.length) routeButtons[0].click();
+    }
+    ok('stage advances after route selection', s.stage === 1 && s.screen === 'playing');
 
+    s.encounterSeen = true;
     s.player.x = s.worldWidth - 950;
     api.step(0.02);
     ok('boss spawns', !!s.boss);
@@ -241,15 +251,21 @@ TEST = """<script>
     fresh.player.will = 3; fresh.player.maxWill = 8;
     fresh.checkpointX = 72; fresh.checkpointIndex = 0;
     fresh.stage = 0; fresh.enemies.length = 0; fresh.boss = null; fresh.bossTriggered = true;
+    fresh.encounterSeen = true;
     fresh.hitStop = 0; fresh.screen = 'playing';
     fresh.player.x = fresh.worldWidth - 10;
     api.step(0.02);
+    if (fresh.screen === 'route') {
+      var clearRouteButtons = document.querySelectorAll('#overlay button');
+      if (clearRouteButtons.length) clearRouteButtons[0].click();
+    }
     ok('stage clear restores will', fresh.stage === 1 && fresh.player.will === fresh.player.maxWill);
 
     fresh.enemies.length = 0;
     api.step(0.12);
     ok('one checkpoint per stage', fresh.checkpoints.length === 1);
-    var cp = fresh.checkpoints[0];
+    var cp = 100;
+    fresh.checkpoints = [cp]; fresh.checkpointIndex = 0; fresh.checkpointX = 72;
     fresh.player.x = cp + 20;
     api.step(0.02);
     ok('checkpoint saved', fresh.checkpointX === cp && fresh.checkpointIndex === 1);
@@ -273,7 +289,8 @@ TEST = """<script>
     ok('player can drop through upper platform', shoot.player.y > 300);
 
     // Recruiter NPC boost appears before a boss.
-    shoot.stage = 0; shoot.boss = null; shoot.bossTriggered = false; shoot.recruiterBoosted = false;
+    shoot.screen = 'playing'; shoot.stage = 0; shoot.boss = null; shoot.bossTriggered = false;
+    shoot.encounterSeen = true; shoot.hitStop = 0; shoot.recruiterBoosted = false;
     shoot.player.x = shoot.worldWidth - 950;
     api.step(0.02);
     ok('recruiter boost spawns before boss', shoot.pickups.some(function (p) { return p.kind === 'boost'; }) && !!shoot.boss);
@@ -380,6 +397,7 @@ TEST = """<script>
     camp.stage = 4;
     camp.boss = null;
     camp.bossTriggered = true;
+    camp.encounterSeen = true;
     camp.player.x = camp.worldWidth - 50;
     api.step(0.02);
     ok('campaign screen shown', camp.screen === 'campaign' && !document.getElementById('overlay').hidden);
@@ -395,6 +413,7 @@ TEST = """<script>
     // Finish medium -> hard.
     api.state.mode = 'classic'; api.state.difficulty = 'medium'; api.state.stage = 4;
     api.state.boss = null; api.state.bossTriggered = true;
+    api.state.encounterSeen = true;
     api.state.player.x = api.state.worldWidth - 50;
     api.step(0.02);
     ok('medium leads to hard prompt', api.state.screen === 'campaign' && /HARD/.test(document.getElementById('overlay').textContent));

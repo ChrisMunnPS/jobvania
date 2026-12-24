@@ -4,6 +4,15 @@ All notable changes to Jobvania: Symphony of Rejection are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.7.1
+
+### Fixed
+
+- The campaign ending letter stays open until Continue is selected. Held
+  gameplay keys no longer skip it after the final boss.
+- Campaign miniboss and panel completions now show a hiring committee letter
+  before play resumes.
+
 ## v1.7.0 - 2026-12-20
 
 ### Added
