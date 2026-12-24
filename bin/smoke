@@ -289,7 +289,8 @@ TEST = """<script>
     ok('player can drop through upper platform', shoot.player.y > 300);
 
     // Recruiter NPC boost appears before a boss.
-    shoot.stage = 0; shoot.boss = null; shoot.bossTriggered = false; shoot.recruiterBoosted = false;
+    shoot.screen = 'playing'; shoot.stage = 0; shoot.boss = null; shoot.bossTriggered = false;
+    shoot.encounterSeen = true; shoot.hitStop = 0; shoot.recruiterBoosted = false;
     shoot.player.x = shoot.worldWidth - 950;
     api.step(0.02);
     ok('recruiter boost spawns before boss', shoot.pickups.some(function (p) { return p.kind === 'boost'; }) && !!shoot.boss);
