@@ -254,6 +254,10 @@ TEST = """<script>
     fresh.hitStop = 0; fresh.screen = 'playing';
     fresh.player.x = fresh.worldWidth - 10;
     api.step(0.02);
+    if (fresh.screen === 'route') {
+      var clearRouteButtons = document.querySelectorAll('#overlay button');
+      if (clearRouteButtons.length) clearRouteButtons[0].click();
+    }
     ok('stage clear restores will', fresh.stage === 1 && fresh.player.will === fresh.player.maxWill);
 
     fresh.enemies.length = 0;
